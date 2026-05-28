@@ -13,9 +13,11 @@ export default defineConfig({
   },
 
   adapter: cloudflare({
+    // Tambahkan baris ini untuk mencegah Astro membuat wrangler.json otomatis
+    configPath: undefined,
+
     platformProxy: {
-      enabled: true,
-      configPath: 'wrangler.toml', // Jika kamu menggunakan wrangler.toml untuk simpan env local
+      enabled: true
     }
   })
 });
