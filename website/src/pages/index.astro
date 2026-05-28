@@ -1,0 +1,749 @@
+---
+import Layout from '../layouts/Layout.astro';
+import sql from '../lib/db-edge.js';
+
+const sessionCookie = Astro.cookies.get('user_session');
+const user = sessionCookie ? JSON.parse(sessionCookie.value) : null;
+
+let setups = [];
+
+// ═══ POST HANDLER (CREATE + UPDATE) ═══
+if (Astro.request.method === 'POST') {
+  if (!user) return Astro.redirect('/?error=unauthorized');
+
+  try {
+    const data = await Astro.request.formData();
+    const action = data.get('action');
+    const title = data.get('title')?.toString().trim();
+    const distro = data.get('distro')?.toString().trim();
+    const wm_de = data.get('wm_de')?.toString().trim();
+    const wallpaper_url = data.get('wallpaper_url')?.toString().trim();
+    const bg_color = data.get('bg_color')?.toString().trim();
+    const fg_color = data.get('fg_color')?.toString().trim();
+    const accent_color = data.get('accent_color')?.toString().trim();
+    const border_color = data.get('border_color')?.toString().trim();
+
+    if (!title || !distro || !wm_de || !wallpaper_url) {
+      return Astro.redirect('/?error=missing_fields');
+    }
+
+    if (action === 'update') {
+      const id = data.get('setup_id');
+      if (!id) return Astro.redirect('/?error=missing_id');
+      const [existing] = await sql`SELECT user_id FROM dotfiles WHERE id = ${parseInt(id)}`;
+      if (existing && existing.user_id === user.id) {
+        await sql`UPDATE dotfiles SET title=${title}, distro=${distro}, wm_de=${wm_de}, wallpaper_url=${wallpaper_url} WHERE id = ${parseInt(id)}`;
+        await sql`UPDATE dotfile_themes SET bg_color=${bg_color}, fg_color=${fg_color}, accent_color=${accent_color}, border_color=${border_color} WHERE dotfile_id = ${parseInt(id)}`;
+      }
+    } else {
+      const [row] = await sql`
+        INSERT INTO dotfiles (title, distro, wm_de, wallpaper_url, user_id)
+        VALUES (${title}, ${distro}, ${wm_de}, ${wallpaper_url}, ${user.id}) RETURNING id
+      `;
+      await sql`
+        INSERT INTO dotfile_themes (dotfile_id, bg_color, fg_color, accent_color, border_color)
+        VALUES (${row.id}, ${bg_color}, ${fg_color}, ${accent_color}, ${border_color})
+      `;
+    }
+    return Astro.redirect('/?saved=1');
+  } catch (err) {
+    console.error('CRUD error:', err);
+    return Astro.redirect('/?error=save_failed');
+  }
+}
+
+// ═══ FETCH DATA ═══
+try {
+  setups = await sql`
+    SELECT d.id, d.title, d.distro, d.wm_de, d.wallpaper_url, d.user_id,
+           t.bg_color, t.fg_color, t.accent_color, t.border_color,
+           COALESCE(u.username, 'anonymous') as creator
+    FROM dotfiles d
+    JOIN dotfile_themes t ON d.id = t.dotfile_id
+    LEFT JOIN users u ON d.user_id = u.id
+    ORDER BY d.id DESC
+  `;
+} catch (err) {
+  console.error(err);
+}
+
+const def = setups[0] || {
+  title: 'Default Spec', distro: 'Arch Linux', wm_de: 'Hyprland', creator: 'fless',
+  bg_color: '#1e1e2e', fg_color: '#cdd6f4', accent_color: '#cba6f7', border_color: '#313244',
+  wallpaper_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200'
+};
+---
+
+<Layout title="Dotfiles Hub — Linux Ricing Gallery" description="Discover and share beautiful Linux desktop setups, dotfiles, and color palettes.">
+  <div class="min-h-screen">
+
+    <!-- ═══ HEADER ═══ -->
+    <header class="sticky top-0 z-50 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 transition-colors">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex justify-between items-center gap-3">
+
+        <a href="/" class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 bg-zinc-900 dark:bg-white rounded-lg flex items-center justify-center shadow-sm">
+            <svg class="w-4 h-4 text-white dark:text-zinc-900" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </div>
+          <span class="text-lg font-black tracking-tight hidden sm:inline text-zinc-900 dark:text-zinc-100">Dotfiles<span class="text-blue-600 dark:text-blue-400">.hub</span></span>
+        </a>
+
+        <!-- Search -->
+        <div class="flex-1 max-w-sm hidden md:block">
+          <div class="relative">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="global-search" type="text" placeholder="Search setups…" class="w-full pl-10 pr-4 py-2 bg-zinc-100 dark:bg-zinc-800 border border-transparent focus:border-blue-500 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none transition" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Dark Toggle -->
+          <button onclick="toggleDarkMode()" class="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" title="Toggle theme">
+            <svg class="w-5 h-5 text-zinc-500 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg class="w-5 h-5 text-amber-400 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+
+          {user ? (
+            <a href={`/profile/${user.username}`} class="flex items-center gap-2 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 pl-1.5 pr-3 py-1.5 rounded-full hover:border-zinc-300 dark:hover:border-zinc-600 transition-colors">
+              <img src={user.avatar_url || user.avatar} alt={user.username} class="w-6 h-6 rounded-full ring-2 ring-white dark:ring-zinc-900" />
+              <span class="text-sm font-bold text-zinc-600 dark:text-zinc-300">@{user.username}</span>
+            </a>
+          ) : (
+            <a href={`https://github.com/login/oauth/authorize?client_id=Ov23lim6AS8o1G8gb5K4&redirect_uri=http://localhost:4321/api/auth/callback&scope=read:user`} class="inline-flex items-center gap-2 text-sm bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-4 py-2 rounded-xl font-bold hover:bg-zinc-800 dark:hover:bg-zinc-100 transition shadow-sm">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+              <span class="hidden sm:inline">Login</span>
+            </a>
+          )}
+        </div>
+      </div>
+    </header>
+
+    <!-- ═══ MAIN ═══ -->
+    <main class="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- ═══ SIDEBAR ═══ -->
+      <section class="lg:col-span-4 space-y-4 animate-fade-in-up order-2 lg:order-1">
+
+        <!-- Feed -->
+        <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden transition-colors">
+          <div class="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
+            <h2 class="font-extrabold text-zinc-900 dark:text-zinc-100 text-sm flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse-glow"></span>
+              Ricing Feed
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-zinc-400 dark:text-zinc-500 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full">{setups.length}</span>
+              <button id="random-btn" title="Random" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 hover:text-amber-500 dark:hover:text-amber-400 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="px-3 pt-2 md:hidden">
+            <input id="mobile-search" type="text" placeholder="Filter…" class="w-full px-3 py-1.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-blue-500 transition" />
+          </div>
+
+          <div id="feed-list" class="flex flex-col gap-0.5 p-2 overflow-y-auto max-h-[28vh] lg:max-h-[34vh] scrollbar-thin">
+            {setups.length === 0 && <p class="text-sm text-zinc-400 text-center py-10">No setups yet. Be the first!</p>}
+            {setups.map((item, index) => (
+              <div class="relative group feed-item" data-search={`${item.title} ${item.distro} ${item.wm_de} ${item.creator}`.toLowerCase()}>
+                <button
+                  class="setup-btn w-full p-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 rounded-xl text-left transition-all flex items-center gap-3"
+                  data-index={index} data-id={item.id} data-bg={item.bg_color} data-fg={item.fg_color} data-accent={item.accent_color} data-border={item.border_color} data-wallpaper={item.wallpaper_url} data-distro={item.distro} data-wm={item.wm_de} data-creator={item.creator}
+                >
+                  <div class="w-10 h-10 rounded-lg bg-zinc-100 dark:bg-zinc-800 shrink-0 overflow-hidden ring-1 ring-zinc-200 dark:ring-zinc-700">
+                    <img src={item.wallpaper_url} alt="" class="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="font-bold text-zinc-900 dark:text-zinc-100 text-sm truncate">{item.title}</div>
+                    <div class="text-[11px] text-zinc-400 dark:text-zinc-500 font-mono mt-0.5">@{item.creator} · {item.wm_de}</div>
+                  </div>
+                  <span class="w-3 h-3 rounded-full ring-1 ring-zinc-200 dark:ring-zinc-700 shrink-0" style={`background-color:${item.accent_color}`}></span>
+                </button>
+
+                {user && user.id === item.user_id && (
+                  <div class="absolute right-2 top-1/2 -translate-y-1/2 hidden group-hover:flex gap-1 bg-white dark:bg-zinc-800 shadow-lg border border-zinc-200 dark:border-zinc-700 p-1 rounded-lg z-10">
+                    <button class="edit-btn p-1.5 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition text-zinc-400 hover:text-blue-600" data-setup={JSON.stringify(item)} title="Edit">
+                      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    </button>
+                    <button class="delete-btn p-1.5 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition text-zinc-400 hover:text-red-500" data-id={item.id} title="Delete">
+                      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <!-- ═══ FORM ═══ -->
+        <div class="lg:border-t-0 lg:pt-0 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+          {user ? (
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden transition-colors">
+              <div class="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800">
+                <h3 id="form-title-text" class="font-extrabold text-zinc-900 dark:text-zinc-100 flex items-center gap-2 text-sm">
+                  <span class="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-xs font-black">+</span>
+                  Share Your Rice
+                </h3>
+              </div>
+
+              <form method="POST" action="/" id="share-form" class="p-4 space-y-3">
+                <input type="hidden" name="action" id="form-action-field" value="create" />
+                <input type="hidden" name="setup_id" id="form-id-field" value="" />
+                <input type="hidden" name="wallpaper_url" id="wallpaper-url-hidden" value="" />
+
+                <div>
+                  <label for="input-title" class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Setup Name</label>
+                  <input type="text" name="title" id="input-title" placeholder="e.g., Cozy Catppuccin" class="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-sm placeholder:text-zinc-300 dark:placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition" required />
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label for="input-distro" class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Distro</label>
+                    <input type="text" name="distro" id="input-distro" placeholder="Arch" class="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-sm placeholder:text-zinc-300 dark:placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition" required />
+                  </div>
+                  <div>
+                    <label for="input-wm" class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">WM / DE</label>
+                    <input type="text" name="wm_de" id="input-wm" placeholder="Hyprland" class="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-sm placeholder:text-zinc-300 dark:placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition font-mono" required />
+                  </div>
+                </div>
+
+                <!-- ═══ IMAGE UPLOAD WITH PREVIEW ═══ -->
+                <div>
+                  <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Screenshot</label>
+                  <div id="drop-zone" class="mt-1 border-2 border-dashed border-zinc-200 dark:border-zinc-700 hover:border-blue-400 dark:hover:border-blue-500 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl overflow-hidden cursor-pointer transition-all relative">
+                    <input type="file" id="file-input" accept="image/*" class="hidden" />
+
+                    <!-- Empty state -->
+                    <div id="upload-empty" class="p-6 text-center">
+                      <svg class="w-8 h-8 mx-auto mb-2 text-zinc-300 dark:text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                      <p class="text-sm font-bold text-zinc-500 dark:text-zinc-400">Upload Screenshot</p>
+                      <p class="text-[11px] text-zinc-300 dark:text-zinc-600 mt-0.5">Click or drag & drop</p>
+                    </div>
+
+                    <!-- Preview state -->
+                    <div id="upload-preview" class="hidden relative">
+                      <img id="preview-img" src="" alt="Preview" class="w-full aspect-video object-cover" />
+                      <!-- Upload overlay -->
+                      <div id="preview-overlay" class="absolute inset-0 bg-black/60 flex items-center justify-center">
+                        <div class="text-center">
+                          <svg class="w-6 h-6 animate-spin text-white mx-auto mb-1" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                          <p class="text-xs font-bold text-white">Uploading…</p>
+                        </div>
+                      </div>
+                      <!-- Remove button (shown after upload) -->
+                      <button type="button" id="remove-preview" class="absolute top-2 right-2 p-1 bg-black/60 hover:bg-red-600 rounded-lg text-white transition-colors hidden z-10" title="Remove">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                      </button>
+                    </div>
+
+                    <!-- Progress bar -->
+                    <div id="upload-progress" class="hidden h-1 bg-zinc-200 dark:bg-zinc-700">
+                      <div id="upload-progress-bar" class="h-full bg-blue-600 dark:bg-blue-400 rounded-r transition-all duration-300" style="width:0%"></div>
+                    </div>
+                  </div>
+                  <p id="upload-error-msg" class="text-xs text-red-500 font-semibold mt-1 hidden"></p>
+                </div>
+
+                <!-- Color Palette -->
+                <div>
+                  <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Color Palette</label>
+                  <div class="mt-1 grid grid-cols-4 gap-2 bg-zinc-50 dark:bg-zinc-800 p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700">
+                    {[
+                      { name: 'bg_color', id: 'input-bg', label: 'BG', val: '#1e1e2e' },
+                      { name: 'fg_color', id: 'input-fg', label: 'FG', val: '#cdd6f4' },
+                      { name: 'accent_color', id: 'input-accent', label: 'Acc', val: '#cba6f7' },
+                      { name: 'border_color', id: 'input-border', label: 'Bdr', val: '#313244' },
+                    ].map(c => (
+                      <label class="flex flex-col items-center gap-1 cursor-pointer">
+                        <input type="color" name={c.name} id={c.id} value={c.val} class="w-8 h-8 rounded-lg border-2 border-zinc-200 dark:border-zinc-600 cursor-pointer bg-transparent" />
+                        <span class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase">{c.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                  <button type="button" id="cancel-edit-btn" class="hidden px-4 py-2 bg-zinc-100 dark:bg-zinc-800 font-bold text-sm rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition">Cancel</button>
+                  <button type="submit" id="submit-btn" class="flex-1 py-2.5 bg-zinc-900 dark:bg-white font-extrabold text-sm rounded-xl text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-100 transition shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">Publish</button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 text-center transition-colors">
+              <div class="w-12 h-12 bg-zinc-100 dark:bg-zinc-800 rounded-xl flex items-center justify-center mx-auto mb-3">
+                <svg class="w-6 h-6 text-zinc-300 dark:text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              </div>
+              <p class="text-sm text-zinc-400 dark:text-zinc-500 font-bold">Login via GitHub to share your rice.</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <!-- ═══ GALLERY ═══ -->
+      <section class="lg:col-span-8 flex flex-col gap-4 animate-fade-in-up delay-200 order-1 lg:order-2">
+
+        <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden transition-colors">
+          <!-- Image Viewer -->
+          <div id="viewer-container" class="w-full aspect-video bg-zinc-900 dark:bg-black relative flex items-center justify-center overflow-hidden group cursor-zoom-in">
+            <img id="gallery-viewer" src={def.wallpaper_url} alt={def.title} class="w-full h-full object-contain transition-all duration-500" />
+
+            <button id="prev-btn" class="absolute left-3 p-2 bg-white/90 dark:bg-zinc-800/90 hover:bg-white dark:hover:bg-zinc-700 rounded-full text-zinc-700 dark:text-zinc-200 shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:scale-110" aria-label="Previous">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button id="next-btn" class="absolute right-3 p-2 bg-white/90 dark:bg-zinc-800/90 hover:bg-white dark:hover:bg-zinc-700 rounded-full text-zinc-700 dark:text-zinc-200 shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:scale-110" aria-label="Next">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+
+            <div class="absolute bottom-3 left-3 right-3 flex justify-between items-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <div class="bg-black/50 backdrop-blur-md px-3 py-1 rounded-lg text-white text-xs font-bold">
+                <span id="gallery-counter">1 / {setups.length || 1}</span>
+              </div>
+              <div class="flex gap-1.5">
+                <button id="fullscreen-btn" class="p-1.5 bg-black/50 backdrop-blur-md rounded-lg text-white hover:bg-black/70 transition" title="Fullscreen (F)">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                </button>
+                <button id="share-btn" class="p-1.5 bg-black/50 backdrop-blur-md rounded-lg text-white hover:bg-black/70 transition" title="Share">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Details -->
+          <div id="gallery-details-card" class="p-5 transition-colors duration-500 border-t border-zinc-100 dark:border-zinc-800" style={`background-color:${def.bg_color}0D`}>
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
+              <div>
+                <h2 id="view-title" class="text-xl font-extrabold tracking-tight" style={`color:${def.fg_color}`}>{def.title}</h2>
+                <p class="text-sm text-zinc-400 dark:text-zinc-500 mt-1">by <a id="view-creator-link" href={`/profile/${def.creator}`} class="text-blue-600 dark:text-blue-400 hover:underline font-bold">@{def.creator}</a></p>
+              </div>
+              <div class="flex items-center gap-1.5 bg-zinc-50 dark:bg-zinc-800 p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm shrink-0">
+                <button id="chip-bg" class="w-5 h-5 rounded-md ring-1 ring-zinc-200 dark:ring-zinc-600 shadow-sm hover:scale-125 transition-transform cursor-pointer" style={`background-color:${def.bg_color}`} onclick="navigator.clipboard.writeText(this.title);showToast('Copied!','copy')" title={def.bg_color}></button>
+                <button id="chip-fg" class="w-5 h-5 rounded-md ring-1 ring-zinc-200 dark:ring-zinc-600 shadow-sm hover:scale-125 transition-transform cursor-pointer" style={`background-color:${def.fg_color}`} onclick="navigator.clipboard.writeText(this.title);showToast('Copied!','copy')" title={def.fg_color}></button>
+                <button id="chip-accent" class="w-5 h-5 rounded-md ring-1 ring-zinc-200 dark:ring-zinc-600 shadow-sm hover:scale-125 transition-transform cursor-pointer" style={`background-color:${def.accent_color}`} onclick="navigator.clipboard.writeText(this.title);showToast('Copied!','copy')" title={def.accent_color}></button>
+                <button id="chip-border" class="w-5 h-5 rounded-md ring-1 ring-zinc-200 dark:ring-zinc-600 shadow-sm hover:scale-125 transition-transform cursor-pointer" style={`background-color:${def.border_color}`} onclick="navigator.clipboard.writeText(this.title);showToast('Copied!','copy')" title={def.border_color}></button>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-white dark:bg-zinc-800 p-3 rounded-xl border border-zinc-100 dark:border-zinc-700 shadow-sm">
+                <div class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Distro</div>
+                <div id="view-distro" class="font-bold text-sm mt-1 text-zinc-900 dark:text-zinc-100">{def.distro}</div>
+              </div>
+              <div class="bg-white dark:bg-zinc-800 p-3 rounded-xl border border-zinc-100 dark:border-zinc-700 shadow-sm">
+                <div class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">WM / DE</div>
+                <div id="view-wm" class="font-bold text-sm mt-1 text-blue-600 dark:text-blue-400 font-mono">{def.wm_de}</div>
+              </div>
+              <div class="bg-white dark:bg-zinc-800 p-3 rounded-xl border border-zinc-100 dark:border-zinc-700 shadow-sm">
+                <div class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Accent</div>
+                <div id="view-accent-name" class="font-bold text-sm mt-1 font-mono" style={`color:${def.accent_color}`}>{def.accent_color}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thumbnails -->
+        <div id="thumb-strip" class="w-full flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
+          {setups.map((item, index) => (
+            <button class="thumb-nav-btn shrink-0 w-28 aspect-video rounded-xl overflow-hidden border-2 border-zinc-200 dark:border-zinc-700 hover:border-blue-400 dark:hover:border-blue-500 transition-all focus:outline-none relative group shadow-sm hover:shadow-md" data-index={index}>
+              <img src={item.wallpaper_url} alt={item.title} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+              <div class="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors"></div>
+            </button>
+          ))}
+        </div>
+
+        <!-- Comments -->
+        <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-4 transition-colors">
+          <script id="giscus-script" src="https://giscus.app/client.js"
+            data-repo="flethio/dotfiles-hub"
+            data-repo-id="R_kgDOSpfwmQ"
+            data-category="General"
+            data-category-id="DIC_kwDOSpfwmc4C99xN"
+            data-mapping="pathname"
+            data-strict="0"
+            data-reactions-enabled="1"
+            data-emit-metadata="0"
+            data-input-position="bottom"
+            data-theme="light"
+            data-lang="id"
+            crossorigin="anonymous"
+            async></script>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Fullscreen Overlay -->
+  <div id="fullscreen-overlay" class="fixed inset-0 z-[9998] bg-black/95 backdrop-blur-sm hidden items-center justify-center p-4 cursor-zoom-out" onclick="closeFullscreen()">
+    <img id="fullscreen-img" src="" alt="Fullscreen" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl" onclick="event.stopPropagation()" />
+    <button class="absolute top-6 right-6 p-2 bg-white/10 hover:bg-white/20 rounded-full text-white transition" onclick="closeFullscreen()">
+      <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', function() {
+
+      // ═══ DATA ═══
+      var setupsData = Array.from(document.querySelectorAll('.setup-btn')).map(function(btn) {
+        return {
+          id: btn.getAttribute('data-id'),
+          bg: btn.getAttribute('data-bg'),
+          fg: btn.getAttribute('data-fg'),
+          accent: btn.getAttribute('data-accent'),
+          border: btn.getAttribute('data-border'),
+          img: btn.getAttribute('data-wallpaper'),
+          distro: btn.getAttribute('data-distro'),
+          wm: btn.getAttribute('data-wm'),
+          creator: btn.getAttribute('data-creator'),
+          title: btn.querySelector('.font-bold').innerText
+        };
+      });
+
+      // Cache
+      if (typeof CacheMgr !== 'undefined' && setupsData.length > 0) {
+        CacheMgr.set('setups', setupsData, 600000);
+      }
+
+      var idx = 0;
+
+      // ═══ DOM ═══
+      var vImg = document.getElementById('gallery-viewer');
+      var dCard = document.getElementById('gallery-details-card');
+      var vTitle = document.getElementById('view-title');
+      var vCreator = document.getElementById('view-creator-link');
+      var vDistro = document.getElementById('view-distro');
+      var vWm = document.getElementById('view-wm');
+      var vAccent = document.getElementById('view-accent-name');
+      var gCounter = document.getElementById('gallery-counter');
+      var cBg = document.getElementById('chip-bg');
+      var cFg = document.getElementById('chip-fg');
+      var cAcc = document.getElementById('chip-accent');
+      var cBdr = document.getElementById('chip-border');
+
+      // ═══ PALETTE EXTRACT ═══
+      function extractPalette(url) {
+        var img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.src = url;
+        img.onload = function() {
+          try {
+            var cv = document.createElement('canvas');
+            var cx = cv.getContext('2d');
+            cv.width = 50; cv.height = 50;
+            cx.drawImage(img, 0, 0, 50, 50);
+            var d = cx.getImageData(0, 0, 50, 50).data;
+            var cols = [];
+            for (var i = 0; i < d.length; i += 4) {
+              if (d[i+3] < 200) continue;
+              var hex = '#' + ((1<<24)+(d[i]<<16)+(d[i+1]<<8)+d[i+2]).toString(16).slice(1);
+              cols.push(hex);
+            }
+            var m = {};
+            cols.forEach(function(c) { m[c] = (m[c]||0)+1; });
+            var s = Object.keys(m).sort(function(a,b) { return m[b]-m[a]; });
+            if (s[0]) document.getElementById('input-bg').value = s[0];
+            if (s.length > 3) document.getElementById('input-fg').value = s[3];
+            if (s.length > 1) document.getElementById('input-accent').value = s[1];
+            if (s.length > 5) document.getElementById('input-border').value = s[5];
+          } catch(e) {}
+        };
+      }
+
+      // ═══ UPDATE GALLERY ═══
+      function update(i) {
+        if (setupsData.length === 0 || i < 0 || i >= setupsData.length) return;
+        idx = i;
+        var d = setupsData[i];
+
+        vImg.style.opacity = '0';
+        setTimeout(function() {
+          vImg.src = d.img;
+          vImg.alt = d.title;
+          vImg.style.opacity = '1';
+        }, 150);
+
+        vTitle.innerText = d.title;
+        vTitle.style.color = d.fg;
+        vCreator.innerText = '@' + d.creator;
+        vCreator.href = '/profile/' + d.creator;
+        vDistro.innerText = d.distro;
+        vWm.innerText = d.wm;
+        vAccent.innerText = d.accent;
+        vAccent.style.color = d.accent;
+        gCounter.innerText = (i+1) + ' / ' + setupsData.length;
+
+        cBg.style.backgroundColor = d.bg; cBg.title = d.bg;
+        cFg.style.backgroundColor = d.fg; cFg.title = d.fg;
+        cAcc.style.backgroundColor = d.accent; cAcc.title = d.accent;
+        cBdr.style.backgroundColor = d.border; cBdr.title = d.border;
+        dCard.style.backgroundColor = d.bg + '0D';
+
+        // Thumbnails active
+        document.querySelectorAll('.thumb-nav-btn').forEach(function(t, ti) {
+          if (ti === i) { t.classList.add('border-blue-600','shadow-md'); t.classList.remove('border-zinc-200'); }
+          else { t.classList.remove('border-blue-600','shadow-md'); t.classList.add('border-zinc-200'); }
+        });
+
+        // Sidebar active
+        document.querySelectorAll('.setup-btn').forEach(function(b, bi) {
+          if (bi === i) { b.classList.add('bg-blue-50/60','ring-1','ring-blue-200'); }
+          else { b.classList.remove('bg-blue-50/60','ring-1','ring-blue-200'); }
+        });
+      }
+
+      // ═══ CLICK EVENTS ═══
+      document.querySelectorAll('.setup-btn').forEach(function(b) {
+        b.addEventListener('click', function() { update(parseInt(b.getAttribute('data-index'))); });
+      });
+      document.querySelectorAll('.thumb-nav-btn').forEach(function(t) {
+        t.addEventListener('click', function() { update(parseInt(t.getAttribute('data-index'))); });
+      });
+      document.getElementById('prev-btn').addEventListener('click', function() {
+        var t = idx - 1; if (t < 0) t = setupsData.length - 1; update(t);
+      });
+      document.getElementById('next-btn').addEventListener('click', function() {
+        var t = idx + 1; if (t >= setupsData.length) t = 0; update(t);
+      });
+      document.getElementById('random-btn').addEventListener('click', function() {
+        if (setupsData.length <= 1) return;
+        var t; do { t = Math.floor(Math.random() * setupsData.length); } while (t === idx);
+        update(t);
+      });
+
+      // ═══ FULLSCREEN ═══
+      var fsO = document.getElementById('fullscreen-overlay');
+      var fsI = document.getElementById('fullscreen-img');
+      function openFs() {
+        if (!setupsData[idx]) return;
+        fsI.src = setupsData[idx].img;
+        fsO.classList.remove('hidden'); fsO.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+      }
+      window.closeFullscreen = function() {
+        fsO.classList.add('hidden'); fsO.classList.remove('flex');
+        document.body.style.overflow = '';
+      };
+      document.getElementById('viewer-container').addEventListener('dblclick', openFs);
+      document.getElementById('fullscreen-btn').addEventListener('click', openFs);
+
+      // Share
+      document.getElementById('share-btn').addEventListener('click', function() {
+        var url = window.location.origin + '/#setup-' + (setupsData[idx]?.id || '');
+        navigator.clipboard.writeText(url).then(function() { showToast('Link copied!', 'copy'); });
+      });
+
+      // Keyboard
+      document.addEventListener('keydown', function(e) {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key === 'ArrowLeft') document.getElementById('prev-btn').click();
+        if (e.key === 'ArrowRight') document.getElementById('next-btn').click();
+        if (e.key === 'f' || e.key === 'F') openFs();
+        if (e.key === 'Escape') closeFullscreen();
+      });
+
+      // Search
+      function doSearch(q) {
+        q = q.toLowerCase().trim();
+        document.querySelectorAll('.feed-item').forEach(function(el) {
+          el.style.display = (!q || (el.getAttribute('data-search')||'').includes(q)) ? '' : 'none';
+        });
+      }
+      document.getElementById('global-search').addEventListener('input', function(e) { doSearch(e.target.value); });
+      document.getElementById('mobile-search').addEventListener('input', function(e) { doSearch(e.target.value); });
+
+      // ═══ IMAGE UPLOAD WITH PREVIEW ═══
+      var IMGBB_KEY = '27fcbfe78005a53ef4160cf973e32a33';
+      var dropZone = document.getElementById('drop-zone');
+      var fileInput = document.getElementById('file-input');
+      var hiddenUrl = document.getElementById('wallpaper-url-hidden');
+      var uploadEmpty = document.getElementById('upload-empty');
+      var uploadPreview = document.getElementById('upload-preview');
+      var previewImg = document.getElementById('preview-img');
+      var previewOverlay = document.getElementById('preview-overlay');
+      var removeBtn = document.getElementById('remove-preview');
+      var progressWrap = document.getElementById('upload-progress');
+      var progressBar = document.getElementById('upload-progress-bar');
+      var submitBtn = document.getElementById('submit-btn');
+      var errorMsg = document.getElementById('upload-error-msg');
+
+      dropZone.addEventListener('click', function() { fileInput.click(); });
+      dropZone.addEventListener('dragover', function(e) { e.preventDefault(); dropZone.classList.add('border-blue-400'); });
+      dropZone.addEventListener('dragleave', function() { dropZone.classList.remove('border-blue-400'); });
+      dropZone.addEventListener('drop', function(e) {
+        e.preventDefault(); dropZone.classList.remove('border-blue-400');
+        if (e.dataTransfer.files.length > 0) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); }
+      });
+
+      fileInput.addEventListener('change', function(e) {
+        if (e.target.files.length === 0) return;
+        var file = e.target.files[0];
+        errorMsg.classList.add('hidden');
+
+        // Show local preview immediately
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          previewImg.src = ev.target.result;
+          uploadEmpty.classList.add('hidden');
+          uploadPreview.classList.remove('hidden');
+          previewOverlay.classList.remove('hidden');
+          removeBtn.classList.add('hidden');
+          progressWrap.classList.remove('hidden');
+          progressBar.style.width = '0%';
+          progressBar.style.backgroundColor = '';
+        };
+        reader.readAsDataURL(file);
+
+        // Progress simulation
+        var pi = setInterval(function() {
+          var w = parseFloat(progressBar.style.width) || 0;
+          if (w < 80) progressBar.style.width = (w + Math.random() * 10) + '%';
+        }, 400);
+
+        submitBtn.disabled = true;
+
+        // Upload
+        var fd = new FormData();
+        fd.append('image', file);
+
+        fetch('https://api.imgbb.com/1/upload?key=' + IMGBB_KEY, { method: 'POST', body: fd })
+          .then(function(r) { return r.json(); })
+          .then(function(res) {
+            clearInterval(pi);
+            if (res.success) {
+              hiddenUrl.value = res.data.url;
+              progressBar.style.width = '100%';
+              setTimeout(function() { progressWrap.classList.add('hidden'); }, 400);
+              previewOverlay.classList.add('hidden');
+              removeBtn.classList.remove('hidden');
+              submitBtn.disabled = false;
+              try { extractPalette(res.data.url); } catch(x) {}
+              showToast('Screenshot uploaded!', 'success');
+            } else {
+              fail('Upload failed: ' + (res.error?.message || 'Unknown'));
+            }
+          })
+          .catch(function() { fail('Network error'); });
+
+        function fail(msg) {
+          clearInterval(pi);
+          progressBar.style.width = '100%';
+          progressBar.style.backgroundColor = '#ef4444';
+          setTimeout(function() {
+            progressWrap.classList.add('hidden');
+            progressBar.style.width = '0%';
+            progressBar.style.backgroundColor = '';
+          }, 2000);
+          previewOverlay.innerHTML = '<div class="text-center"><svg class="w-6 h-6 text-red-400 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg><p class="text-xs font-bold text-red-300">' + msg + '</p></div>';
+          submitBtn.disabled = false;
+          errorMsg.innerText = msg;
+          errorMsg.classList.remove('hidden');
+        }
+      });
+
+      // Remove preview
+      removeBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        previewImg.src = '';
+        hiddenUrl.value = '';
+        fileInput.value = '';
+        uploadPreview.classList.add('hidden');
+        uploadEmpty.classList.remove('hidden');
+      });
+
+      // ═══ FORM VALIDATION ═══
+      document.getElementById('share-form').addEventListener('submit', function(e) {
+        if (!hiddenUrl.value) {
+          e.preventDefault();
+          showToast('Upload a screenshot first!', 'error');
+          return;
+        }
+        submitBtn.innerText = 'Saving…';
+        submitBtn.disabled = true;
+      });
+
+      // ═══ EDIT / CANCEL ═══
+      var cancelBtn = document.getElementById('cancel-edit-btn');
+      var formAction = document.getElementById('form-action-field');
+      var formId = document.getElementById('form-id-field');
+      var formTitleText = document.getElementById('form-title-text');
+
+      document.querySelectorAll('.edit-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var d = JSON.parse(btn.getAttribute('data-setup'));
+          formAction.value = 'update';
+          formId.value = d.id;
+          formTitleText.innerHTML = '<span class="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-xs"><svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></span> Edit Rice';
+          cancelBtn.classList.remove('hidden');
+          document.getElementById('input-title').value = d.title;
+          document.getElementById('input-distro').value = d.distro;
+          document.getElementById('input-wm').value = d.wm_de;
+          hiddenUrl.value = d.wallpaper_url;
+          // Show existing image as preview
+          previewImg.src = d.wallpaper_url;
+          uploadEmpty.classList.add('hidden');
+          uploadPreview.classList.remove('hidden');
+          previewOverlay.classList.add('hidden');
+          removeBtn.classList.remove('hidden');
+          progressWrap.classList.add('hidden');
+          document.getElementById('input-bg').value = d.bg_color;
+          document.getElementById('input-fg').value = d.fg_color;
+          document.getElementById('input-accent').value = d.accent_color;
+          document.getElementById('input-border').value = d.border_color;
+          window.scrollTo({ top: dropZone.offsetTop - 100, behavior: 'smooth' });
+        });
+      });
+
+      cancelBtn.addEventListener('click', function() {
+        formAction.value = 'create';
+        formId.value = '';
+        formTitleText.innerHTML = '<span class="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-xs font-black">+</span> Share Your Rice';
+        cancelBtn.classList.add('hidden');
+        document.getElementById('share-form').reset();
+        previewImg.src = ''; hiddenUrl.value = '';
+        uploadPreview.classList.add('hidden');
+        uploadEmpty.classList.remove('hidden');
+        progressWrap.classList.add('hidden');
+      });
+
+      // ═══ DELETE ═══
+      document.querySelectorAll('.delete-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var id = btn.getAttribute('data-id');
+          if (!confirm('Delete this setup?')) return;
+          fetch('/api/setup/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: parseInt(id) })
+          }).then(function(r) {
+            if (r.ok) { showToast('Deleted!', 'info'); setTimeout(function(){ window.location.href='/?deleted=1'; }, 600); }
+            else { showToast('Failed to delete', 'error'); }
+          }).catch(function() { showToast('Network error', 'error'); });
+        });
+      });
+
+      // ═══ GISCUS SYNC ═══
+      function syncGiscus() {
+        var dk = document.documentElement.classList.contains('dark');
+        var gs = document.getElementById('giscus-script');
+        if (gs) gs.setAttribute('data-theme', dk ? 'dark_dimmed' : 'light');
+        var iframe = document.querySelector('iframe.giscus-frame');
+        if (iframe) iframe.contentWindow.postMessage({ giscus: { setConfig: { theme: dk ? 'dark_dimmed' : 'light' } } }, 'https://giscus.app');
+      }
+      new MutationObserver(syncGiscus).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+      // ═══ INIT ═══
+      var hash = window.location.hash;
+      var startIdx = 0;
+      if (hash.startsWith('#setup-')) {
+        var tid = hash.replace('#setup-', '');
+        var fi = setupsData.findIndex(function(s) { return s.id === tid; });
+        if (fi >= 0) startIdx = fi;
+      }
+      if (setupsData.length > 0) update(startIdx);
+      syncGiscus();
+
+    });
+  </script>
+</Layout>
