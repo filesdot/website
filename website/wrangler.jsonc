@@ -5,10 +5,5 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
-	"pages_build_output_dir": "dist",
-	"observability": {
-		"logs": {
-			"enabled": true
-		}
-	}
+	"pages_build_output_dir": "dist"
 }
