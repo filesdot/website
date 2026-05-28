@@ -13,8 +13,11 @@ export default defineConfig({
   },
 
   adapter: cloudflare({
-    //platformProxy: {
-    //enabled: true
-    //}
+    // Tambahkan baris ini untuk mematikan pembuatan wrangler.json otomatis oleh Astro
+    configPath: '',
+
+    platformProxy: {
+      enabled: true
+    }
   })
 });
