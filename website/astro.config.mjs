@@ -4,7 +4,7 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import cloudflare from '@astrojs/cloudflare';
 
-// https://astro.build/config
+// https://astro.build
 export default defineConfig({
   output: 'server',
 
@@ -13,9 +13,11 @@ export default defineConfig({
   },
 
   adapter: cloudflare({
-    // Tambahkan bagian ini untuk mengaktifkan fitur Node di simulator lokal Cloudflare
-    //platformProxy: {
-    // enabled: true
-    //}
+    // Tambahkan baris ini untuk mematikan pembuatan otomatis wrangler.json oleh Astro
+    configFile: false,
+
+    platformProxy: {
+      enabled: true
+    }
   })
 });
