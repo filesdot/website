@@ -14,8 +14,8 @@ export default defineConfig({
 
   adapter: cloudflare({
     // Tambahkan bagian ini untuk mengaktifkan fitur Node di simulator lokal Cloudflare
-    platformProxy: {
-      enabled: true
-    }
+    //platformProxy: {
+    // enabled: true
+    //}
   })
 });
