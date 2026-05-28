@@ -1,7 +1,4 @@
 name = "website"
 compatibility_date = "2026-05-27"
 compatibility_flags = [ "nodejs_compat" ]
-
-# Hapus baris pages_build_output_dir lama, ganti dengan dua baris ini:
-[assets]
-directory = "./dist"
+pages_build_output_dir = "./dist/client"
