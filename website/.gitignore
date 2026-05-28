@@ -12,8 +12,8 @@ node_modules/
 
 # 3. Cloudflare & Wrangler Secrets/Cache
 .wrangler/
-#.cloudflare/
-#wrangler.jsonc.local
+.cloudflare/
+wrangler.jsonc.local
 
 # 4. Astro Build Output & Cache
 dist/

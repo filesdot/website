@@ -26,10 +26,10 @@ try {
 
 const favDistro = userSetups.reduce((a, c) => { a[c.distro] = (a[c.distro]||0)+1; return a; }, {});
 const topDistro = Object.keys(favDistro).sort((a,b) => favDistro[b]-favDistro[a])[0];
-const desc = profileUser ? `@${profileUser.username}'s Linux ricing setups on Dotfiles Hub` : 'User not found';
+const desc = profileUser ? `@${profileUser.username}'s Linux ricing setups on Dotlib` : 'User not found';
 ---
 
-<Layout title={`@${username} — Dotfiles Hub`} description={desc}>
+<Layout title={`@${username} - Dotlibrary`} description={desc}>
   <div class="min-h-screen">
 
     <!-- Header -->
@@ -39,7 +39,7 @@ const desc = profileUser ? `@${profileUser.username}'s Linux ricing setups on Do
           <div class="w-7 h-7 bg-zinc-900 dark:bg-white rounded-lg flex items-center justify-center">
             <svg class="w-3.5 h-3.5 text-white dark:text-zinc-900" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </div>
-          <span class="text-zinc-900 dark:text-zinc-100">Dotfiles<span class="text-blue-600 dark:text-blue-400">.hub</span></span>
+          <span class="text-zinc-900 dark:text-zinc-100">Dot<span class="text-blue-600 dark:text-blue-400">lib</span>rary</span>
         </a>
         <a href="/" class="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-4 py-2 rounded-xl transition">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>

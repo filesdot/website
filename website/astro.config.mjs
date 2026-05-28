@@ -1,9 +1,10 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+
 import tailwindcss from '@tailwindcss/vite';
 import cloudflare from '@astrojs/cloudflare';
 
-// https://astro.build
+// https://astro.build/config
 export default defineConfig({
   output: 'server',
 
@@ -12,12 +13,7 @@ export default defineConfig({
   },
 
   adapter: cloudflare({
-    // 1. Matikan pembuatan file wrangler otomatis yang bikin eror kemarin
-    configFile: false,
-
-    // 2. Paksa Astro menggunakan strategi "Pages Functions" bukan Workers biasa
-    deploymentStrategy: 'functions',
-
+    // Tambahkan bagian ini untuk mengaktifkan fitur Node di simulator lokal Cloudflare
     platformProxy: {
       enabled: true
     }
