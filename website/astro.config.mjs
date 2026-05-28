@@ -13,6 +13,9 @@ export default defineConfig({
   },
 
   adapter: cloudflare({
+    // Memaksa Astro mengeluarkan hasil build statis ke folder yang benar untuk Cloudflare Pages
+    deploymentStrategy: 'assets',
+
     // Tambahkan bagian ini untuk mengaktifkan fitur Node di simulator lokal Cloudflare
     platformProxy: {
       enabled: true
