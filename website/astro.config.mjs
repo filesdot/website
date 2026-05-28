@@ -1,6 +1,5 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-
 import tailwindcss from '@tailwindcss/vite';
 import cloudflare from '@astrojs/cloudflare';
 
@@ -13,8 +12,11 @@ export default defineConfig({
   },
 
   adapter: cloudflare({
-    // Tambahkan baris ini untuk mencegah Astro membuat wrangler.json otomatis
-    configPath: undefined,
+    // 1. Matikan pembuatan file wrangler otomatis yang bikin eror kemarin
+    configFile: false,
+
+    // 2. Paksa Astro menggunakan strategi "Pages Functions" bukan Workers biasa
+    deploymentStrategy: 'functions',
 
     platformProxy: {
       enabled: true
