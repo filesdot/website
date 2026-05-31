@@ -6,6 +6,7 @@ const sessionCookie = Astro.cookies.get('user_session');
 const user = sessionCookie ? JSON.parse(sessionCookie.value) : null;
 
 let setups: any[] = [];
+let fetchError: string | null = null;
 
 // ═══ POST HANDLER (CREATE + UPDATE) ═══
 if (Astro.request.method === 'POST') {
@@ -74,8 +75,9 @@ try {
     LEFT JOIN users u ON d.user_id = u.id
     ORDER BY d.id DESC
   `;
-} catch (err) {
+} catch (err: any) {
   console.error(err);
+  fetchError = err?.message || String(err);
 }
 
 const def = setups[0] || {
@@ -154,7 +156,10 @@ const def = setups[0] || {
           </div>
 
           <div id="feed-list" class="flex flex-col gap-0.5 p-2 overflow-y-auto max-h-[28vh] lg:max-h-[34vh] scrollbar-thin">
-            {setups.length === 0 && (
+            {fetchError && (
+              <p class="text-xs text-red-400 font-mono break-all px-2 py-4">DB Error: {fetchError}</p>
+            )}
+            {!fetchError && setups.length === 0 && (
               <p class="text-sm text-zinc-400 text-center py-10">No setups yet. Be the first!</p>
             )}
             
