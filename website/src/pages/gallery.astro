@@ -205,9 +205,7 @@ const def = setups[0] || {
                 </div>
                 
                 <span class="w-3 h-3 rounded-full ring-1 ring-zinc-200 dark:ring-zinc-700 shrink-0" style={`background-color:${item.accent_color}`}></span>
-              </button>
-
-              {/* Edit & Delete Action Buttons (Hanya muncul jika milik user bersangkutan) */}
+              </button> {/* Tombol aksi Edit/Delete milik user */}
               {user && user.id === item.user_id && (
                 <div class="absolute right-2 top-1/2 -translate-y-1/2 hidden group-hover:flex gap-1 bg-white dark:bg-zinc-800 shadow-lg border border-zinc-200 dark:border-zinc-700 p-1 rounded-lg z-10">
                   <button class="edit-btn p-1.5 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition text-zinc-400 hover:text-blue-600" data-setup={JSON.stringify(item)} title="Edit">

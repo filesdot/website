@@ -1,18 +1,64 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import sql from '../../lib/db-edge.js';
+import { marked } from 'marked';
 
 const { username } = Astro.params;
 const sessionCookie = Astro.cookies.get('user_session');
 const currentUser = sessionCookie ? JSON.parse(sessionCookie.value) : null;
 
-let profileUser = null;
-let userSetups = [];
+let profileUser: any = null;
+let userSetups: any[] = [];
+let readmeHtml: string = '';
 
+// ═══ POST HANDLER: SAVE PROFILE (BIO, LINKS, README) ═══
+if (Astro.request.method === 'POST') {
+  if (!currentUser || currentUser.username !== username) {
+    return Astro.redirect('/?error=unauthorized');
+  }
+
+  try {
+    const data = await Astro.request.formData();
+    const action = data.get('action');
+
+    if (action === 'update_profile') {
+      const bioText = data.get('bio')?.toString().trim() || '';
+      const readmeText = data.get('readme_md')?.toString() || '';
+      
+      // Ambil link sosmed dari input form
+      const github = data.get('link_github')?.toString().trim() || '';
+      const twitter = data.get('link_twitter')?.toString().trim() || '';
+      const discord = data.get('link_discord')?.toString().trim() || '';
+      const website = data.get('link_website')?.toString().trim() || '';
+
+      const socialLinks = JSON.stringify({ github, twitter, discord, website });
+
+      // Update langsung ke database Neon
+      await sql`
+        UPDATE users 
+        SET bio = ${bioText}, readme_md = ${readmeText}, social_links = ${socialLinks}::jsonb 
+        WHERE id = ${currentUser.id}
+      `;
+      
+      return Astro.redirect(`/profile/${username}?success=profile_updated`);
+    }
+  } catch (err) {
+    console.error('Failed to update profile data:', err);
+  }
+}
+
+// ═══ FETCH DATA PROFILE & RICES ═══
 try {
-  const [targetUser] = await sql`SELECT id, username, avatar_url FROM users WHERE username = ${username}`;
+  const [targetUser] = await sql`SELECT id, username, avatar_url, bio, readme_md, social_links FROM users WHERE username = ${username}`;
   profileUser = targetUser;
+  
   if (profileUser) {
+    // Pastikan social_links tidak null/undefined saat diakses
+    if (!profileUser.social_links) profileUser.social_links = {};
+    
+    // Parse Markdown ke HTML string
+    readmeHtml = await marked.parse(profileUser.readme_md || '*No description layout provided.*');
+
     userSetups = await sql`
       SELECT d.id, d.title, d.distro, d.wm_de, d.wallpaper_url, d.user_id,
              t.bg_color, t.fg_color, t.accent_color, t.border_color
@@ -22,21 +68,28 @@ try {
       ORDER BY d.id DESC
     `;
   }
-} catch (e) { console.error(e); }
+} catch (e) { 
+  console.error(e); 
+}
 
-const favDistro = userSetups.reduce((a, c) => { a[c.distro] = (a[c.distro]||0)+1; return a; }, {});
-const topDistro = Object.keys(favDistro).sort((a,b) => favDistro[b]-favDistro[a])[0];
+const favDistro = userSetups.reduce((a: Record<string, number>, c: any) => { 
+  a[c.distro] = (a[c.distro] || 0) + 1; 
+  return a; 
+}, {});
+
+const topDistro = Object.keys(favDistro).sort((a, b) => favDistro[b] - favDistro[a])[0];
 const desc = profileUser ? `@${profileUser.username}'s Linux ricing setups on Dotlib` : 'User not found';
 ---
 
 <Layout title={`@${username} - Dotlibrary`} description={desc}>
-  <div class="min-h-screen">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 
-    <!-- Header -->
+  <div class="min-h-screen bg-zinc-50 dark:bg-zinc-950 transition-colors duration-200">
+
     <header class="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 transition-colors">
       <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
         <a href="/" class="text-lg font-black tracking-tight flex items-center gap-2">
-          <div class="w-7 h-7 bg-zinc-900 dark:bg-white rounded-lg flex items-center justify-center">
+          <div class="w-7 h-7 bg-zinc-900 dark:white rounded-lg flex items-center justify-center">
             <svg class="w-3.5 h-3.5 text-white dark:text-zinc-900" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </div>
           <span class="text-zinc-900 dark:text-zinc-100">Dot<span class="text-blue-600 dark:text-blue-400">lib</span>rary</span>
@@ -48,158 +101,217 @@ const desc = profileUser ? `@${profileUser.username}'s Linux ricing setups on Do
       </div>
     </header>
 
-    <main class="max-w-5xl mx-auto p-6 space-y-8">
+    <main class="max-w-5xl mx-auto p-6 space-y-6">
 
       {profileUser ? (
-        <div class="animate-fade-in-up">
+        <div class="space-y-6">
+          {/* Profile Card Header */}
           <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden transition-colors">
-            <!-- Banner -->
             <div class="h-32 bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 dark:from-zinc-800 dark:via-zinc-700 dark:to-zinc-800 relative">
               <div class="absolute inset-0 opacity-[0.12]" style="background-image:url(&quot;data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3Cg fill='%23fff' fill-opacity='0.3'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E&quot;)"></div>
             </div>
-            <div class="px-6 pb-6 relative flex flex-col sm:flex-row sm:items-end gap-4">
+            
+            <div class="px-6 pb-6 relative flex flex-col sm:flex-row sm:items-end gap-5">
               <img src={profileUser.avatar_url} alt={profileUser.username} class="w-24 h-24 rounded-2xl border-4 border-white dark:border-zinc-900 shadow-xl bg-zinc-100 dark:bg-zinc-800 -mt-12 relative z-10 hover:scale-105 transition-transform" />
+              
               <div class="flex-1 pb-1">
-                <h1 class="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">@{profileUser.username}</h1>
-                <p class="text-sm text-zinc-400 dark:text-zinc-500 mt-0.5">Verified Ricer</p>
+                <div class="flex items-center gap-2">
+                  <h1 class="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">@{profileUser.username}</h1>
+                  {currentUser && currentUser.id === profileUser.id && (
+                    <button onclick="document.getElementById('profile-modal').showModal()" class="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 hover:text-blue-500 rounded-lg transition" title="Customize Profile & Socials">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </button>
+                  )}
+                </div>
+                <p class="text-sm text-zinc-600 dark:text-zinc-400 mt-1 font-medium max-w-xl">{profileUser.bio || 'Linux Ricer running on pure adrenaline.'}</p>
+                
+                {/* Custom Social Media Row (FontAwesome Powered) */}
+                <div class="flex items-center gap-3 mt-3 flex-wrap">
+                  {profileUser.social_links?.github && (
+                    <a href={profileUser.social_links.github} target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-900 transition shadow-sm text-sm"><i class="fa-brands fa-github"></i></a>
+                  )}
+                  {profileUser.social_links?.twitter && (
+                    <a href={profileUser.social_links.twitter} target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center hover:bg-blue-400 hover:text-white transition shadow-sm text-sm"><i class="fa-brands fa-x-twitter"></i></a>
+                  )}
+                  {profileUser.social_links?.discord && (
+                    <a href={profileUser.social_links.discord} target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center hover:bg-indigo-600 hover:text-white transition shadow-sm text-sm"><i class="fa-brands fa-discord"></i></a>
+                  )}
+                  {profileUser.social_links?.website && (
+                    <a href={profileUser.social_links.website} target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center hover:bg-blue-600 hover:text-white transition shadow-sm text-sm"><i class="fa-solid fa-globe"></i></a>
+                  )}
+                </div>
               </div>
+
               <div class="flex items-center gap-2 pb-1 flex-wrap">
                 {topDistro && <span class="text-xs bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-lg border border-blue-100 dark:border-blue-800 font-bold">⚡ {topDistro}</span>}
-                <div class="bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-4 py-2 rounded-xl text-sm font-extrabold shadow-sm">{userSetups.length} {userSetups.length === 1 ? 'Setup' : 'Setups'}</div>
+                <div class="bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-4 py-2 rounded-xl text-sm font-extrabold shadow-sm">
+                  {userSetups.length} {userSetups.length === 1 ? 'Setup' : 'Setups'}
+                </div>
               </div>
+            </div>
+          </div>
+
+          {/* ═══ SYSTEM TAB SWITCHER (Murni JS Ringan) ═══ */}
+          <div class="flex border-b border-zinc-200 dark:border-zinc-800 gap-1">
+            <button onclick="switchTab('setups')" id="tab-btn-setups" class="px-5 py-3 text-sm font-bold border-b-2 border-blue-600 text-blue-600 transition-all flex items-center gap-2">
+              <i class="fa-solid fa-layer-group text-xs"></i> Ricing Setups
+            </button>
+            <button onclick="switchTab('readme')" id="tab-btn-readme" class="px-5 py-3 text-sm font-bold border-b-2 border-transparent text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-all flex items-center gap-2">
+              <i class="fa-solid fa-book-open text-xs"></i> README.md
+            </button>
+          </div>
+
+          {/* TAB 1: RICES CONTENT */}
+          <div id="tab-content-setups" class="tab-panel block animate-fade-in-up">
+            {userSetups.length > 0 ? (
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {userSetups.map((rice) => (
+                  <article class="group bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden hover:shadow-lg transition-all">
+                    <div class="w-full aspect-video bg-zinc-900 dark:bg-black relative overflow-hidden">
+                      <img src={rice.wallpaper_url} alt={rice.title} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
+                      <div class="absolute top-3 right-3">
+                        <span class="bg-white/90 dark:bg-zinc-800/90 backdrop-blur-sm text-zinc-700 dark:text-zinc-200 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold shadow-sm">{rice.wm_de}</span>
+                      </div>
+                      <div class="absolute bottom-3 left-3">
+                        <span class="bg-black/50 backdrop-blur-sm text-white px-2 py-1 rounded-md text-[11px] font-bold">{rice.distro}</span>
+                      </div>
+                      {currentUser && currentUser.id === rice.user_id && (
+                        <div class="absolute top-3 left-3 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button onclick="openEditModal(this)" class="p-1.5 bg-white/90 dark:bg-zinc-800/90 backdrop-blur-sm rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-blue-600 shadow-sm transition" data-setup={JSON.stringify(rice)} title="Edit">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                          </button>
+                          <button onclick="deleteSetup(this)" class="p-1.5 bg-white/90 dark:bg-zinc-800/90 backdrop-blur-sm rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-red-500 shadow-sm transition" data-id={rice.id} title="Delete">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div class="p-4">
+                      <h3 class="font-extrabold text-zinc-900 dark:text-zinc-100 text-base truncate mb-3">{rice.title}</h3>
+                      <div class="flex items-center gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                        <span class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mr-1">Palette</span>
+                        {[{c:rice.bg_color,l:'BG'},{c:rice.fg_color,l:'FG'},{c:rice.accent_color,l:'Acc'},{c:rice.border_color,l:'Bdr'}].map(item => (
+                          <button class="w-5 h-5 rounded-md ring-1 ring-zinc-200 dark:ring-zinc-700 shadow-sm hover:scale-125 transition-transform cursor-pointer" style={`background-color:${item.c}`} title={`${item.l}: ${item.c}`} onclick={`navigator.clipboard.writeText('${item.c}');showToast('${item.c} copied!','copy')`}></button>
+                        ))}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div class="text-center py-16 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 border-dashed">
+                <p class="text-sm text-zinc-400 dark:text-zinc-500 font-bold">No setups shared yet.</p>
+              </div>
+            )}
+          </div>
+
+          {/* TAB 2: FULL-PAGE RICH MARKDOWN ABOUT ME */}
+          <div id="tab-content-readme" class="tab-panel hidden animate-fade-in-up">
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 md:p-8 shadow-sm transition-colors">
+              <div class="flex items-center gap-2 text-xs font-mono text-zinc-400 mb-6 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+                <i class="fa-regular fa-file-code"></i> README.md
+              </div>
+              {/* Tempat Render HTML Markdown */}
+              <article class="prose prose-zinc dark:prose-invert max-w-none prose-sm sm:prose-base
+                prose-headings:font-black prose-headings:tracking-tight
+                prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
+                prose-code:bg-zinc-100 dark:prose-code:bg-zinc-800 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:font-mono prose-code:text-xs
+                prose-pre:bg-zinc-950 dark:prose-pre:bg-black prose-pre:border prose-pre:border-zinc-800 prose-pre:rounded-xl">
+                <div set:html={readmeHtml} />
+              </article>
             </div>
           </div>
         </div>
       ) : (
-        <div class="text-center py-20 animate-fade-in-up">
-          <div class="w-20 h-20 bg-zinc-100 dark:bg-zinc-800 rounded-2xl flex items-center justify-center mx-auto mb-6">
-            <svg class="w-10 h-10 text-zinc-300 dark:text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          </div>
+        <div class="text-center py-20">
           <h2 class="text-xl font-black text-zinc-900 dark:text-zinc-100 mb-2">User Not Found</h2>
-          <p class="text-sm text-zinc-400 dark:text-zinc-500 mb-6">@{username} doesn't exist.</p>
-          <a href="/gallery" class="inline-flex items-center gap-2 text-sm font-bold text-white dark:text-zinc-900 bg-zinc-900 dark:bg-white px-5 py-2.5 rounded-xl hover:bg-zinc-800 dark:hover:bg-zinc-100 transition">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Back
-          </a>
-        </div>
-      )}
-
-      {profileUser && (
-        <div class="animate-fade-in-up delay-200">
-          <div class="flex items-center justify-between mb-5">
-            <h2 class="text-lg font-black text-zinc-900 dark:text-zinc-100">Rice Gallery</h2>
-            {userSetups.length > 0 && <span class="text-xs font-bold text-zinc-400 dark:text-zinc-500">{userSetups.length} configs</span>}
-          </div>
-
-          {userSetups.length > 0 ? (
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {userSetups.map((rice) => (
-                <article class="group bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all">
-                  <div class="w-full aspect-video bg-zinc-900 dark:bg-black relative overflow-hidden">
-                    <img src={rice.wallpaper_url} alt={rice.title} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
-                    <div class="absolute top-3 right-3">
-                      <span class="bg-white/90 dark:bg-zinc-800/90 backdrop-blur-sm text-zinc-700 dark:text-zinc-200 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold shadow-sm">{rice.wm_de}</span>
-                    </div>
-                    <div class="absolute bottom-3 left-3">
-                      <span class="bg-black/50 backdrop-blur-sm text-white px-2 py-1 rounded-md text-[11px] font-bold">{rice.distro}</span>
-                    </div>
-                    {currentUser && currentUser.id === rice.user_id && (
-                      <div class="absolute top-3 left-3 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onclick="openEditModal(this)" class="p-1.5 bg-white/90 dark:bg-zinc-800/90 backdrop-blur-sm rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-blue-600 shadow-sm transition" data-setup={JSON.stringify(rice)} title="Edit">
-                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        </button>
-                        <button onclick="deleteSetup(this)" class="p-1.5 bg-white/90 dark:bg-zinc-800/90 backdrop-blur-sm rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-red-500 shadow-sm transition" data-id={rice.id} title="Delete">
-                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div class="p-4">
-                    <h3 class="font-extrabold text-zinc-900 dark:text-zinc-100 text-base truncate mb-3">{rice.title}</h3>
-                    <div class="flex items-center gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                      <span class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mr-1">Palette</span>
-                      {[{c:rice.bg_color,l:'BG'},{c:rice.fg_color,l:'FG'},{c:rice.accent_color,l:'Acc'},{c:rice.border_color,l:'Bdr'}].map(item => (
-                        <button class="w-5 h-5 rounded-md ring-1 ring-zinc-200 dark:ring-zinc-700 shadow-sm hover:scale-125 transition-transform cursor-pointer" style={`background-color:${item.c}`} title={`${item.l}: ${item.c}`} onclick="navigator.clipboard.writeText('${item.c}');showToast('${item.c} copied!','copy')"></button>
-                      ))}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div class="text-center py-16 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 border-dashed transition-colors">
-              <svg class="w-12 h-12 text-zinc-200 dark:text-zinc-700 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-              <p class="text-sm text-zinc-400 dark:text-zinc-500 font-bold">No setups shared yet.</p>
-            </div>
-          )}
+          <a href="/" class="text-sm font-bold text-blue-500">Go Back</a>
         </div>
       )}
     </main>
   </div>
 
-  <script is:inline>
-    function openEditModal(btn) {
-      var d = JSON.parse(btn.getAttribute('data-setup'));
-      var m = document.getElementById('edit-modal');
-      document.getElementById('modal-id').value = d.id;
-      document.getElementById('modal-title').value = d.title;
-      document.getElementById('modal-distro').value = d.distro;
-      document.getElementById('modal-wm').value = d.wm_de;
-      document.getElementById('modal-bg').value = d.bg_color;
-      document.getElementById('modal-fg').value = d.fg_color;
-      document.getElementById('modal-accent').value = d.accent_color;
-      document.getElementById('modal-border').value = d.border_color;
-      m.showModal();
-    }
+  {/* ═══ BIG CUSTOMIZE MODAL: BIO + SOCIALS + MARKDOWN ═══ */}
+  {profileUser && currentUser && currentUser.id === profileUser.id && (
+    <dialog id="profile-modal" class="p-0 rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-2xl backdrop:bg-black/50">
+      <div class="w-[600px] max-w-[95vw] p-6 bg-white dark:bg-zinc-900 rounded-2xl max-h-[85vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="text-xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">Customize Profile Layout</h2>
+          <button onclick="document.getElementById('profile-modal').close()" class="text-zinc-400 hover:text-zinc-600"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <form method="POST" class="space-y-5">
+          <input type="hidden" name="action" value="update_profile" />
+          
+          {/* Section 1: Bio */}
+          <div>
+            <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Short Bio</label>
+            <input type="text" name="bio" value={profileUser.bio} maxlength="120" placeholder="Short slogan under your name..." class="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:border-blue-500 transition" />
+          </div>
 
-    function deleteSetup(btn) {
-      var id = btn.getAttribute('data-id');
-      if (!confirm('Delete this setup?')) return;
-      fetch('/api/setup/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: parseInt(id) })
-      }).then(function(r) {
-        if (r.ok) { showToast('Deleted!', 'info'); setTimeout(function(){ window.location.reload(); }, 600); }
-        else { showToast('Failed', 'error'); }
-      }).catch(function() { showToast('Network error', 'error'); });
+          {/* Section 2: FontAwesome Custom Links */}
+          <div>
+            <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest block mb-1">Social Networks</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="flex items-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 gap-2.5">
+                <i class="fa-brands fa-github text-zinc-400 text-sm w-4"></i>
+                <input type="url" name="link_github" value={profileUser.social_links?.github || ''} placeholder="https://github.com/..." class="bg-transparent border-none text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none w-full" />
+              </div>
+              <div class="flex items-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 gap-2.5">
+                <i class="fa-brands fa-x-twitter text-zinc-400 text-sm w-4"></i>
+                <input type="url" name="link_twitter" value={profileUser.social_links?.twitter || ''} placeholder="https://x.com/..." class="bg-transparent border-none text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none w-full" />
+              </div>
+              <div class="flex items-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 gap-2.5">
+                <i class="fa-brands fa-discord text-zinc-400 text-sm w-4"></i>
+                <input type="url" name="link_discord" value={profileUser.social_links?.discord || ''} placeholder="Discord Server URL / Invite..." class="bg-transparent border-none text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none w-full" />
+              </div>
+              <div class="flex items-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-1.5 gap-2.5">
+                <i class="fa-solid fa-globe text-zinc-400 text-sm w-4"></i>
+                <input type="url" name="link_website" value={profileUser.social_links?.website || ''} placeholder="https://mywebsite.dev" class="bg-transparent border-none text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none w-full" />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Markdown Code Box */}
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">README.md Content (Full Markdown Page)</label>
+              <span class="text-[9px] font-mono text-blue-500">Supports MD, Code Blocks, Links</span>
+            </div>
+            <textarea 
+              name="readme_md" 
+              rows="10" 
+              placeholder="# Hello! \nWrite markdown style profile information here..."
+              class="w-full font-mono mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-xs focus:outline-none focus:border-blue-500 transition leading-relaxed"
+            >{profileUser.readme_md || ''}</textarea>
+          </div>
+
+          <div class="flex gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+            <button type="button" onclick="document.getElementById('profile-modal').close()" class="px-4 py-2 bg-zinc-100 dark:bg-zinc-800 rounded-xl text-sm font-bold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition">Cancel</button>
+            <button type="submit" class="flex-1 px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-extrabold hover:bg-zinc-800 dark:hover:bg-zinc-100 transition">Apply & Update</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  )}
+
+  <script is:inline>
+    function switchTab(tabId) {
+      // Sembunyikan semua panel konten
+      document.getElementById('tab-content-setups').classList.add('hidden');
+      document.getElementById('tab-content-readme').classList.add('hidden');
+      
+      // Reset status warna text tombol tab
+      var btnSetups = document.getElementById('tab-btn-setups');
+      var btnReadme = document.getElementById('tab-btn-readme');
+      
+      btnSetups.className = "px-5 py-3 text-sm font-bold border-b-2 border-transparent text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-all flex items-center gap-2";
+      btnReadme.className = "px-5 py-3 text-sm font-bold border-b-2 border-transparent text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-all flex items-center gap-2";
+
+      // Aktifkan panel yang dipilih
+      document.getElementById('tab-content-' + tabId).classList.remove('hidden');
+      var activeBtn = document.getElementById('tab-btn-' + tabId);
+      activeBtn.className = "px-5 py-3 text-sm font-bold border-b-2 border-blue-600 text-blue-600 transition-all flex items-center gap-2";
     }
   </script>
-
-  <!-- Edit Modal -->
-  <dialog id="edit-modal" class="p-0 rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-2xl backdrop:bg-black/50">
-    <div class="w-[440px] max-w-[90vw] p-6 bg-white dark:bg-zinc-900 rounded-2xl">
-      <h2 class="text-lg font-black text-zinc-900 dark:text-zinc-100 mb-5">Edit Setup</h2>
-      <form method="POST" action="/api/setup/update" class="space-y-4">
-        <input type="hidden" name="setup_id" id="modal-id" />
-        <div>
-          <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Title</label>
-          <input type="text" name="title" id="modal-title" class="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:border-blue-500 transition" required />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Distro</label>
-            <input type="text" name="distro" id="modal-distro" class="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:border-blue-500 transition" required />
-          </div>
-          <div>
-            <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">WM/DE</label>
-            <input type="text" name="wm_de" id="modal-wm" class="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 text-sm font-mono focus:outline-none focus:border-blue-500 transition" required />
-          </div>
-        </div>
-        <div>
-          <label class="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">Colors</label>
-          <div class="mt-1 grid grid-cols-4 gap-2 bg-zinc-50 dark:bg-zinc-800 p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700">
-            <label class="flex flex-col items-center gap-1 cursor-pointer"><input type="color" name="bg_color" id="modal-bg" class="w-8 h-8 rounded-lg border-2 border-zinc-200 dark:border-zinc-600 cursor-pointer bg-transparent" /><span class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500">BG</span></label>
-            <label class="flex flex-col items-center gap-1 cursor-pointer"><input type="color" name="fg_color" id="modal-fg" class="w-8 h-8 rounded-lg border-2 border-zinc-200 dark:border-zinc-600 cursor-pointer bg-transparent" /><span class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500">FG</span></label>
-            <label class="flex flex-col items-center gap-1 cursor-pointer"><input type="color" name="accent_color" id="modal-accent" class="w-8 h-8 rounded-lg border-2 border-zinc-200 dark:border-zinc-600 cursor-pointer bg-transparent" /><span class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500">Acc</span></label>
-            <label class="flex flex-col items-center gap-1 cursor-pointer"><input type="color" name="border_color" id="modal-border" class="w-8 h-8 rounded-lg border-2 border-zinc-200 dark:border-zinc-600 cursor-pointer bg-transparent" /><span class="text-[9px] font-bold text-zinc-400 dark:text-zinc-500">Bdr</span></label>
-          </div>
-        </div>
-        <div class="flex gap-2 pt-1">
-          <button type="button" onclick="document.getElementById('edit-modal').close()" class="px-4 py-2 bg-zinc-100 dark:bg-zinc-800 rounded-xl text-sm font-bold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition">Cancel</button>
-          <button type="submit" class="flex-1 px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-extrabold hover:bg-zinc-800 dark:hover:bg-zinc-100 transition">Save</button>
-        </div>
-      </form>
-    </div>
-  </dialog>
 </Layout>
