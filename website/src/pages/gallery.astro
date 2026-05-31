@@ -62,7 +62,7 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-// ═══ FETCH DATA (Tambahkan Vote Score & Data Baru) ═══
+// ═══ FETCH DATA ═══
 try {
   setups = await sql`
     SELECT d.id, d.title, d.distro, d.wm_de, d.wallpaper_url, d.user_id, d.description, d.github_url,
@@ -504,7 +504,7 @@ var setupsData = Array.from(document.querySelectorAll('.setup-btn')).map(functio
         };
       }
 
-      // ═══ UPDATE GALLERY ═══
+      // ═══ MAIN UPDATE GALLERY FUNCTION ═══
 function update(i) {
   if (setupsData.length === 0 || i < 0 || i >= setupsData.length) return;
   idx = i;
@@ -533,7 +533,7 @@ function update(i) {
   cBdr.style.backgroundColor = d.border; cBdr.title = d.border;
   dCard.style.backgroundColor = d.bg + '0D';
 
-  // ─── SUNTIK LOGIKA BARU UNTUK VOTE, DESKRIPSI & BASH INSTALLER DI SINI ───
+  // ─── LOGIKA VOTE, DESKRIPSI & BASH INSTALLER ───
 
   // 1. Update Deskripsi & Score Vote di Panel Utama
   var panelDesc = document.getElementById('panel-description');
@@ -547,11 +547,9 @@ function update(i) {
   var downBtn = document.getElementById('vote-down-btn');
 
   if (upBtn && downBtn) {
-    // Beri class warna oranye jika user sudah upvote (1), biru jika downvote (-1), default zinc jika belum vote (0)
     upBtn.className = 'p-1.5 rounded-lg transition ' + (d.userVoted == '1' ? 'text-orange-500 bg-orange-500/10' : 'text-zinc-400 hover:text-orange-500');
     downBtn.className = 'p-1.5 rounded-lg transition ' + (d.userVoted == '-1' ? 'text-blue-500 bg-blue-500/10' : 'text-zinc-400 hover:text-blue-500');
 
-    // Beri trigger function saat diklik
     upBtn.onclick = function() { sendVote(d.id, 1); };
     downBtn.onclick = function() { sendVote(d.id, -1); };
   }
@@ -563,7 +561,6 @@ function update(i) {
 
   if (bashBox && bashCode) {
     if (d.github && d.github.endsWith('.git')) {
-      // Membuat format perintah curl/bash otomatis ke proxy worker installer kamu
       var cmd = 'bash -c "$(curl -fsSL https://dotlib.workskull.workers.dev/install?repo=' + encodeURIComponent(d.github) + ')"';
       bashCode.innerText = cmd;
       
@@ -573,55 +570,75 @@ function update(i) {
           alert('Command installer berhasil disalin ke clipboard!');
         };
       }
-      bashBox.classList.remove('hidden'); // Munculkan box installer jika ada url .git
+      bashBox.classList.remove('hidden');
     } else {
-      bashBox.classList.add('hidden'); // Sembunyikan jika kosong
+      bashBox.classList.add('hidden');
     }
   }
-} // <--- Batas akhir kurung tutup fungsi update(i) kamu
 
-        // Thumbnails active
-        document.querySelectorAll('.thumb-nav-btn').forEach(function(t, ti) {
-          if (ti === i) { t.classList.add('border-blue-600','shadow-md'); t.classList.remove('border-zinc-200'); }
-          else { t.classList.remove('border-blue-600','shadow-md'); t.classList.add('border-zinc-200'); }
-        });
-
-        // Sidebar active
-        document.querySelectorAll('.setup-btn').forEach(function(b, bi) {
-          if (bi === i) { b.classList.add('bg-blue-50/60','ring-1','ring-blue-200'); }
-          else { b.classList.remove('bg-blue-50/60','ring-1','ring-blue-200'); }
-        });
-      },
-
-      async function sendVote(id, dir) {
-  var r = await fetch('/api/vote', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dotfile_id: parseInt(id), direction: dir })
+  // Thumbnails active highlight
+  document.querySelectorAll('.thumb-nav-btn').forEach(function(t, ti) {
+    if (ti === i) { 
+      t.classList.add('border-blue-600','shadow-md'); 
+      t.classList.remove('border-zinc-200'); 
+    } else { 
+      t.classList.remove('border-blue-600','shadow-md'); 
+      t.classList.add('border-zinc-200'); 
+    }
   });
-  if (r.ok) {
-    window.location.reload(); // Reload ringan untuk sinkronisasi score baru dari Neon DB
-  } else if (r.status === 401) {
-    alert("Kamu harus login via GitHub terlebih dahulu!");
+
+  // Sidebar active highlight
+  document.querySelectorAll('.setup-btn').forEach(function(b, bi) {
+    if (bi === i) { 
+      b.classList.add('bg-blue-50/60','dark:bg-zinc-800/60','ring-1','ring-blue-200','dark:ring-zinc-700'); 
+    } else { 
+      b.classList.remove('bg-blue-50/60','dark:bg-zinc-800/60','ring-1','ring-blue-200','dark:ring-zinc-700'); 
+    }
+  });
+} // <--- SEKARANG SINKRONISASI CODENYA DI SINI, BENAR!
+
+// ═══ FUNCTION API SEND VOTE TO NEON DB ═══
+async function sendVote(id, dir) {
+  try {
+    var r = await fetch('/api/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dotfile_id: parseInt(id), direction: dir })
+    });
+    if (r.ok) {
+      window.location.reload(); 
+    } else if (r.status === 401) {
+      alert("Kamu harus login via GitHub terlebih dahulu!");
+    } else {
+      alert("Gagal melakukan vote.");
+    }
+  } catch (err) {
+    console.error("Vote network error:", err);
   }
-      // ═══ CLICK EVENTS ═══
-      document.querySelectorAll('.setup-btn').forEach(function(b) {
-        b.addEventListener('click', function() { update(parseInt(b.getAttribute('data-index'))); });
-      });
-      document.querySelectorAll('.thumb-nav-btn').forEach(function(t) {
-        t.addEventListener('click', function() { update(parseInt(t.getAttribute('data-index'))); });
-      });
-      document.getElementById('prev-btn').addEventListener('click', function() {
-        var t = idx - 1; if (t < 0) t = setupsData.length - 1; update(t);
-      });
-      document.getElementById('next-btn').addEventListener('click', function() {
-        var t = idx + 1; if (t >= setupsData.length) t = 0; update(t);
-      });
-      document.getElementById('random-btn').addEventListener('click', function() {
-        if (setupsData.length <= 1) return;
-        var t; do { t = Math.floor(Math.random() * setupsData.length); } while (t === idx);
-        update(t);
-      });
+} // <--- FUNGSI CLOSED AMAN
+
+// ═══ CLICK EVENTS REGISTRATION ═══
+document.querySelectorAll('.setup-btn').forEach(function(b) {
+  b.addEventListener('click', function() { update(parseInt(b.getAttribute('data-index'))); });
+});
+
+document.querySelectorAll('.thumb-nav-btn').forEach(function(t) {
+  t.addEventListener('click', function() { update(parseInt(t.getAttribute('data-index'))); });
+});
+
+document.getElementById('prev-btn').addEventListener('click', function() {
+  var t = idx - 1; if (t < 0) t = setupsData.length - 1; update(t);
+});
+
+document.getElementById('next-btn').addEventListener('click', function() {
+  var t = idx + 1; if (t >= setupsData.length) t = 0; update(t);
+});
+
+document.getElementById('random-btn').addEventListener('click', function() {
+  if (setupsData.length <= 1) return;
+  var t; do { t = Math.floor(Math.random() * setupsData.length); } while (t === idx);
+  update(t);
+});
 
       // ═══ FULLSCREEN ═══
       var fsO = document.getElementById('fullscreen-overlay');
