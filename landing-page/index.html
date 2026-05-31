@@ -1354,7 +1354,7 @@
                                 <div
                                     class="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg text-xs font-mono font-bold text-stone-600 dark:text-stone-300">
                                     <span class="text-emerald-500">$</span> git clone
-                                    https://github.com/filesdot/library.git
+                                    https://github.com/filesdot/installer.git
                                 </div>
                             </div>
                         </div>
@@ -1593,7 +1593,7 @@
                 <div
                     class="mt-5 pt-4 border-t border-stone-100 dark:border-stone-800/50 flex flex-col sm:flex-row justify-between items-center gap-2">
                     <p class="text-[11px] text-stone-400 dark:text-stone-600 font-medium">&copy; <span
-                            id="footer-year">2025</span> dotfiles-lib. MIT License.</p>
+                            id="footer-year">2027</span> dotfiles-lib. MIT License.</p>
                     <p class="text-[11px] text-stone-400 dark:text-stone-600 font-medium">Press <kbd>⌘K</kbd> to search
                     </p>
                 </div>
@@ -1654,7 +1654,7 @@
 
             // ── Copy Command ──
             window.copyInstallCommand = function () {
-                var cmd = 'git clone https://github.com/filesdot/library.git ~/.dotfiles && cd ~/.dotfiles && ./install.sh --all';
+                var cmd = 'git clone https://github.com/filesdot/installer.git ~/.dotfiles && cd ~/.dotfiles && ./install.sh --all';
                 navigator.clipboard.writeText(cmd).then(function () { showToast('Command copied to clipboard!', 'copy'); }).catch(function () {
                     var ta = document.createElement('textarea'); ta.value = cmd; ta.style.position = 'fixed'; ta.style.left = '-9999px';
                     document.body.appendChild(ta); ta.select();
@@ -1746,7 +1746,7 @@
             // ── Hero Terminal Typing ──
             var heroCode = document.getElementById('hero-terminal-code');
             var heroLines = [
-                { text: '$ git clone https://github.com/filesdot/library.git', color: '#34d399' },
+                { text: '$ git clone https://github.com/filesdot/installer.git', color: '#34d399' },
                 { text: '$ cd dotfiles-lib', color: '#34d399' },
                 { text: '$ ./install.sh --all', color: '#34d399' },
                 { text: '', color: '' },
