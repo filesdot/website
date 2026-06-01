@@ -1258,7 +1258,10 @@ const def = setups[0] || {
 
         fetch(
           "https://api.imgbb.com/1/upload?key=27fcbfe78005a53ef4160cf973e32a33",
-          { method: "POST", body: fd },
+          {
+            method: "POST",
+            body: fd,
+          },
         )
           .then(function (r) {
             return r.json();
@@ -1276,7 +1279,7 @@ const def = setups[0] || {
               if (submitBtn) submitBtn.disabled = false;
               showToast("Screenshot berhasil diunggah!", "success");
 
-              // Fetch auto-palette api pipeline extraction
+              // Hit target API endpoint palette buatan kita
               fetch("/api/palette?url=" + encodeURIComponent(json.data.url))
                 .then(function (r) {
                   return r.json();
@@ -1288,10 +1291,11 @@ const def = setups[0] || {
                     var acIn = document.getElementById("accent_color");
                     var bdIn = document.getElementById("border_color");
 
-                    if (bgIn) bgIn.value = pJson.palette.bg || "";
-                    if (fgIn) fgIn.value = pJson.palette.fg || "";
-                    if (acIn) acIn.value = pJson.palette.accent || "";
-                    if (bdIn) bdIn.value = pJson.palette.border || "";
+                    if (bgIn) bgIn.value = pJson.palette.bg || "#1e1e2e";
+                    if (fgIn) fgIn.value = pJson.palette.fg || "#cdd6f4";
+                    if (acIn) acIn.value = pJson.palette.accent || "#cba6f7";
+                    if (bdIn) bdIn.value = pJson.palette.border || "#313244";
+
                     showToast(
                       "Skema palet warna otomatis diekstrak!",
                       "success",
@@ -1322,18 +1326,49 @@ const def = setups[0] || {
       };
     }
 
+    // ═══ HANDLER SIMPAN DATA RICE (POST DATA VIA AJAX FETCH) ═══
     var shareForm = document.getElementById("share-form");
     if (shareForm) {
       shareForm.addEventListener("submit", function (e) {
+        e.preventDefault(); // Mencegah reload halaman bawaan agar data tidak hilang / kacau
+
         if (hiddenUrl && !hiddenUrl.value) {
-          e.preventDefault();
           showToast("Unggah screenshot berkas terlebih dahulu!", "error");
           return;
         }
+
         if (submitBtn) {
           submitBtn.innerText = "Menyimpan…";
           submitBtn.disabled = true;
         }
+
+        // Ambil semua field form secara aman
+        var formData = new FormData(shareForm);
+
+        // Kirim data rice ke endpoint galeri / halaman pemroses database Anda via POST
+        fetch(window.location.pathname, {
+          method: "POST",
+          body: formData,
+        })
+          .then(function (res) {
+            if (res.ok || res.redirected) {
+              showToast("Rice setup berhasil dipublikasikan!", "success");
+              setTimeout(function () {
+                // Reload halaman agar item baru muncul di galeri feed kiri
+                window.location.reload();
+              }, 1000);
+            } else {
+              throw new Error("Gagal menyimpan rice");
+            }
+          })
+          .catch(function (err) {
+            console.error(err);
+            showToast("Gagal menyimpan data setup ricing.", "error");
+            if (submitBtn) {
+              submitBtn.innerText = "Upload Setup";
+              submitBtn.disabled = false;
+            }
+          });
       });
     }
 
