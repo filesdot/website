@@ -113,7 +113,7 @@ const desc = profileUser ? `@${profileUser.username}'s Linux ricing setups on Do
               <img src={profileUser.avatar_url} alt={profileUser.username} class="w-24 h-24 rounded-2xl border-4 border-white dark:border-zinc-900 shadow-xl bg-zinc-100 dark:bg-zinc-800 -mt-12 relative z-10 hover:scale-105 transition-transform" />
               
               <div class="flex-1 pb-1">
-                <div class="flex items-center gap-2"><br/>
+                <div class="flex items-center gap-2">
                   <h1 class="text-2xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">@{profileUser.username}</h1>
                   {currentUser && currentUser.id === profileUser.id && (
                     <button onclick="document.getElementById('profile-modal').showModal()" class="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 hover:text-blue-500 rounded-lg transition" title="Customize Profile & Socials">
