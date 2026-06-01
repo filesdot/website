@@ -1432,14 +1432,16 @@ const def = setups[0] || {
       }
 
       // 5. EVENT LISTENERS
-      document.querySelectorAll(".setup-btn").forEach(function (b) {
+      // Menggunakan parameter ke-2 dari forEach, yaitu 'i' (urutan index 0, 1, 2...)
+      document.querySelectorAll(".setup-btn").forEach(function (b, i) {
         b.addEventListener("click", function () {
-          update(parseInt(b.getAttribute("data-index")));
+          update(i); // Langsung lempar index 'i' yang dijamin berupa angka valid
         });
       });
-      document.querySelectorAll(".thumb-nav-btn").forEach(function (t) {
+
+      document.querySelectorAll(".thumb-nav-btn").forEach(function (t, i) {
         t.addEventListener("click", function () {
-          update(parseInt(t.getAttribute("data-index")));
+          update(i);
         });
       });
 
@@ -1682,17 +1684,34 @@ const def = setups[0] || {
         attributeFilter: ["class"],
       });
 
-      // INIT URL DEEP LINK HASH
+      // 1. PASTIKAN FUNGSI CLICK PADA TOMBOL FEED LIST JUGA AMAN
+      // Cari baris di mana kamu memberikan event listener klik pada `.setup-btn` atau tombol navigasi thumbnail,
+      // pastikan fungsinya mengoper indeks angka yang valid, bukan ID database langsung.
+
+      // 2. REVISI PADA INIT URL DEEP LINK HASH (Ganti bagian ini di kodemu)
       var hash = window.location.hash;
       var startIdx = 0;
-      if (hash.startsWith("#setup-")) {
+
+      if (hash && hash.startsWith("#setup-")) {
         var tid = hash.replace("#setup-", "");
         var fi = setupsData.findIndex(function (s) {
-          return s.id === tid;
+          // Paksa kedua ID menjadi String agar aman dari Type Mismatch (String vs Number)
+          return String(s.id).trim() === String(tid).trim();
         });
-        if (fi >= 0) startIdx = fi;
+        if (fi >= 0) {
+          startIdx = fi;
+        }
       }
-      if (setupsData.length > 0) update(startIdx);
+
+      // Jalankan update awal hanya jika data setupsData benar-benar ada dan tidak kosong
+      if (setupsData && setupsData.length > 0) {
+        // Amankan jika startIdx entah bagaimana caranya bernilai di luar range
+        if (startIdx < 0 || startIdx >= setupsData.length) {
+          startIdx = 0;
+        }
+        update(startIdx);
+      }
+
       syncGiscus();
     });
   </script>
