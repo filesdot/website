@@ -39,7 +39,8 @@ if (Astro.request.method === 'POST') {
       const bioText = data.get('bio')?.toString().trim() || '';
       const readmeText = data.get('readme_md')?.toString() || '';
       
-      const github = data.get('link_github')?.toString().trim() || '';
+      const showGithub = data.get('show_github');
+      const github = showGithub ? `https://github.com/${currentUser.username}` : '';
       const twitter = data.get('link_twitter')?.toString().trim() || '';
       const discord = data.get('link_discord')?.toString().trim() || '';
       const website = data.get('link_website')?.toString().trim() || '';
@@ -91,7 +92,7 @@ if (username) {
         FROM dotfiles d
         JOIN dotfile_themes t ON t.dotfile_id = d.id
         WHERE d.user_id = ${u.id}
-        ORDER BY d.created_at DESC
+        ORDER BY d.id DESC
         LIMIT 50
       `;
       
@@ -384,8 +385,11 @@ const profileUrl = `${Astro.site?.origin || ''}/profile/${username || ''}`;
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">GitHub</label>
-                  <input type="url" name="link_github" value={socials.github || ''} class="w-full px-3.5 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-white focus:outline-none focus:border-zinc-500 transition text-sm" placeholder="https://github.com/..." />
+                  <label class="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Tampilkan GitHub Profile</label>
+                  <label class="inline-flex items-center cursor-pointer mt-1">
+                    <input type="checkbox" name="show_github" value="1" class="sr-only peer" checked={socials.github ? true : undefined} />
+                    <div class="relative w-11 h-6 bg-zinc-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-zinc-600 peer-checked:bg-blue-500"></div>
+                  </label>
                 </div>
                 <div>
                   <label class="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Twitter/X</label>
