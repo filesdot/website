@@ -1330,7 +1330,7 @@ const def = setups[0] || {
     var shareForm = document.getElementById("share-form");
     if (shareForm) {
       shareForm.addEventListener("submit", function (e) {
-        e.preventDefault(); // Mencegah reload halaman bawaan agar data tidak hilang / kacau
+        e.preventDefault(); // Mencegah reload halaman bawaan agar fetch berjalan penuh
 
         if (hiddenUrl && !hiddenUrl.value) {
           showToast("Unggah screenshot berkas terlebih dahulu!", "error");
@@ -1342,27 +1342,36 @@ const def = setups[0] || {
           submitBtn.disabled = true;
         }
 
-        // Ambil semua field form secara aman
+        // 💡 Ambil semua field form secara aman
         var formData = new FormData(shareForm);
 
-        // Kirim data rice ke endpoint galeri / halaman pemroses database Anda via POST
+        // 💡 CRITICAL FIX: Pastikan value dari hiddenUrl masuk dengan key 'wallpaper_url'
+        // Jika input element kamu belum punya atribut name="wallpaper_url"
+        if (!formData.has("wallpaper_url") && hiddenUrl) {
+          formData.append("wallpaper_url", hiddenUrl.value);
+        }
+
+        // Kirim data rice ke endpoint galeri via POST
         fetch(window.location.pathname, {
           method: "POST",
           body: formData,
         })
           .then(function (res) {
-            if (res.ok || res.redirected) {
+            // Jika backend mengembalikan status ok (200-299)
+            if (res.ok) {
               showToast("Rice setup berhasil dipublikasikan!", "success");
               setTimeout(function () {
-                // Reload halaman agar item baru muncul di galeri feed kiri
+                // Reload halaman agar item baru langsung muncul di feed galeri kiri
                 window.location.reload();
               }, 1000);
             } else {
-              throw new Error("Gagal menyimpan rice");
+              return res.json().then(function (errData) {
+                throw new Error(errData.error || "Gagal menyimpan rice");
+              });
             }
           })
           .catch(function (err) {
-            console.error(err);
+            console.error("Submission error:", err);
             showToast("Gagal menyimpan data setup ricing.", "error");
             if (submitBtn) {
               submitBtn.innerText = "Upload Setup";
