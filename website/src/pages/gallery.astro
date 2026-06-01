@@ -30,6 +30,12 @@ if (Astro.request.method === "POST") {
     if (!github_url.endsWith(".git")) {
       return Astro.redirect("/?error=invalid_git_url");
     }
+    if (
+      !wallpaper_url.startsWith("https://i.ibb.co/") &&
+      !wallpaper_url.match(/\.(jpeg|jpg|gif|png)$/)
+    ) {
+      return Astro.redirect("/?error=invalid_image_url");
+    }
 
     if (action === "update") {
       const id = data.get("setup_id")?.toString();
@@ -808,7 +814,8 @@ const def = setups[0] || {
                     id="view-creator-link"
                     href={`/profile/${def.creator}`}
                     class="text-blue-600 dark:text-blue-400 hover:underline font-bold"
-                    >@{def.creator}</a>
+                    >@{def.creator}</a
+                  >
                 </p>
               </div>
               <div
@@ -1043,6 +1050,45 @@ const def = setups[0] || {
   </div>
 
   <script is:inline>
+    // FUNGSI TOAST NOTIFICATION
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+
+      // Styling dasar toast
+      const baseStyle =
+        "px-4 py-3 rounded-xl shadow-lg transform transition-all duration-300 translate-y-4 opacity-0 flex items-center gap-2 text-sm font-bold pointer-events-auto";
+      const typeStyle =
+        type === "success"
+          ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border border-zinc-700 dark:border-zinc-200"
+          : "bg-red-500 text-white shadow-red-500/20";
+
+      toast.className = `${baseStyle} ${typeStyle}`;
+      toast.innerHTML = `
+    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      ${
+        type === "success"
+          ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />'
+          : '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
+      }
+    </svg>
+    ${message}
+  `;
+
+      container.appendChild(toast);
+
+      // Animasi masuk
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-4", "opacity-0");
+      });
+
+      // Hilang otomatis setelah 3 detik
+      setTimeout(() => {
+        toast.classList.add("translate-y-4", "opacity-0");
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
     document.addEventListener("DOMContentLoaded", function () {
       // 1. DATA SCRAPING
       var setupsData = Array.from(document.querySelectorAll(".setup-btn")).map(
@@ -1132,17 +1178,55 @@ const def = setups[0] || {
 
       // 3. MAIN UPDATE GALLERY FUNCTION
       function update(i) {
+        const chips = [
+          { el: cBg, color: d.bg, name: "Background" },
+          { el: cFg, color: d.fg, name: "Foreground" },
+          { el: cAcc, color: d.accent, name: "Accent" },
+          { el: cBdr, color: d.border, name: "Border" },
+        ];
+
+        chips.forEach((chip) => {
+          if (chip.el) {
+            chip.el.style.backgroundColor = chip.color;
+            chip.el.title = `Click to copy ${chip.color}`;
+
+            // Hapus event listener lama agar tidak menumpuk saat update() dipanggil berkali-kali
+            chip.el.replaceWith(chip.el.cloneNode(true));
+            const newChip = document.getElementById(chip.el.id);
+
+            // Tambahkan interaksi klik dan kursor pointer
+            newChip.classList.add(
+              "cursor-pointer",
+              "hover:scale-110",
+              "transition-transform",
+            );
+            newChip.onclick = () => {
+              navigator.clipboard.writeText(chip.color).then(() => {
+                showToast(
+                  `Warna ${chip.name} (${chip.color}) disalin!`,
+                  "success",
+                );
+              });
+            };
+          }
+        });
+
         if (setupsData.length === 0 || i < 0 || i >= setupsData.length) return;
         idx = i;
         var d = setupsData[i];
 
         if (vImg) {
-          vImg.style.opacity = "0";
-          setTimeout(function () {
+          // Tambahkan durasi transisi di HTML/Tailwind jika belum ada (misal: duration-300)
+          vImg.classList.add("opacity-0", "scale-95");
+
+          // Gunakan Image object untuk preload gambar sebelum menampilkannya
+          const tempImg = new Image();
+          tempImg.src = d.img;
+          tempImg.onload = () => {
             vImg.src = d.img;
             vImg.alt = d.title;
-            vImg.style.opacity = "1";
-          }, 150);
+            vImg.classList.remove("opacity-0", "scale-95");
+          };
         }
 
         if (vTitle) {
@@ -1226,7 +1310,7 @@ const def = setups[0] || {
             if (copyBtn) {
               copyBtn.onclick = function () {
                 navigator.clipboard.writeText(cmd);
-                alert("Command installer disalin ke clipboard!");
+                showToast("Command installer disalin ke clipboard!");
               };
             }
             bashBox.classList.remove("hidden");
@@ -1266,21 +1350,48 @@ const def = setups[0] || {
 
       // 4. FUNCTION API SEND VOTE
       async function sendVote(id, dir) {
+        // Optimistic UI Update: Langsung ubah UI seolah-olah sukses
+        const d = setupsData.find((s) => s.id === id);
+        if (!d) return;
+
+        const previousUserVote = d.userVoted;
+
+        // Jika user klik tombol yang sama (unvote)
+        if (previousUserVote === dir) {
+          d.voteScore -= dir;
+          d.userVoted = 0;
+        } else {
+          // Jika ganti vote atau vote baru
+          d.voteScore += dir - previousUserVote;
+          d.userVoted = dir;
+        }
+
+        update(idx); // Render ulang UI dengan data baru
+
         try {
-          var r = await fetch("/api/vote", {
+          const r = await fetch("/api/vote", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dotfile_id: parseInt(id), direction: dir }),
           });
-          if (r.ok) {
-            window.location.reload();
-          } else if (r.status === 401) {
-            alert("Kamu harus login via GitHub terlebih dahulu!");
-          } else {
-            alert("Gagal melakukan vote.");
+
+          if (!r.ok) {
+            if (r.status === 401) {
+              showToast(
+                "Kamu harus login via GitHub terlebih dahulu!",
+                "error",
+              );
+            } else {
+              showToast("Gagal melakukan vote.", "error");
+            }
+            // Revert UI jika API gagal
+            d.voteScore -= dir - previousUserVote;
+            d.userVoted = previousUserVote;
+            update(idx);
           }
         } catch (err) {
           console.error("Vote network error:", err);
+          showToast("Terjadi kesalahan jaringan.", "error");
         }
       }
 
@@ -1351,7 +1462,7 @@ const def = setups[0] || {
           var url =
             window.location.origin + "/#setup-" + (setupsData[idx]?.id || "");
           navigator.clipboard.writeText(url).then(function () {
-            alert("Link copied!");
+            showToast("Link copied!");
           });
         });
 
@@ -1510,7 +1621,7 @@ const def = setups[0] || {
           .addEventListener("submit", function (e) {
             if (!hiddenUrl.value) {
               e.preventDefault();
-              alert("Upload a screenshot first!");
+              showToast("Upload a screenshot first!");
               return;
             }
             submitBtn.innerText = "Saving…";
@@ -1549,4 +1660,9 @@ const def = setups[0] || {
       syncGiscus();
     });
   </script>
+  <div
+    id="toast-container"
+    class="fixed bottom-5 right-5 z-[10000] flex flex-col gap-2 pointer-events-none"
+  >
+  </div>
 </Layout>
