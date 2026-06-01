@@ -1050,47 +1050,8 @@ const def = setups[0] || {
   </div>
 
   <script is:inline>
-    // FUNGSI TOAST NOTIFICATION
-    function showToast(message, type = "success") {
-      const container = document.getElementById("toast-container");
-      const toast = document.createElement("div");
-
-      // Styling dasar toast
-      const baseStyle =
-        "px-4 py-3 rounded-xl shadow-lg transform transition-all duration-300 translate-y-4 opacity-0 flex items-center gap-2 text-sm font-bold pointer-events-auto";
-      const typeStyle =
-        type === "success"
-          ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border border-zinc-700 dark:border-zinc-200"
-          : "bg-red-500 text-white shadow-red-500/20";
-
-      toast.className = `${baseStyle} ${typeStyle}`;
-      toast.innerHTML = `
-    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-      ${
-        type === "success"
-          ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />'
-          : '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
-      }
-    </svg>
-    ${message}
-  `;
-
-      container.appendChild(toast);
-
-      // Animasi masuk
-      requestAnimationFrame(() => {
-        toast.classList.remove("translate-y-4", "opacity-0");
-      });
-
-      // Hilang otomatis setelah 3 detik
-      setTimeout(() => {
-        toast.classList.add("translate-y-4", "opacity-0");
-        setTimeout(() => toast.remove(), 300);
-      }, 3000);
-    }
-
     document.addEventListener("DOMContentLoaded", function () {
-      // 1. DATA SCRAPING
+      // 1. DATA SCRAPING FROM DOM
       var setupsData = Array.from(document.querySelectorAll(".setup-btn")).map(
         function (btn) {
           var fullTitleNode = btn.querySelector(".font-bold");
@@ -1123,191 +1084,120 @@ const def = setups[0] || {
 
       var idx = 0;
 
-      // 2. DOM CACHE
+      // 2. DOM CACHE ELEMENTS
       var vImg = document.getElementById("gallery-viewer");
-      var dCard = document.getElementById("gallery-details-card");
-      var vTitle = document.getElementById("view-title");
-      var vCreator = document.getElementById("view-creator-link");
-      var vDistro = document.getElementById("view-distro");
-      var vWm = document.getElementById("view-wm");
-      var vAccent = document.getElementById("view-accent-name");
+      var dCard = document.getElementById("detail-card");
+      var vTitle = document.getElementById("viewer-title");
+      var vCreator = document.getElementById("viewer-creator");
+      var vDistro = document.getElementById("viewer-distro");
+      var vWm = document.getElementById("viewer-wm");
+      var vAccent = document.getElementById("viewer-accent");
       var gCounter = document.getElementById("gallery-counter");
+
       var cBg = document.getElementById("chip-bg");
       var cFg = document.getElementById("chip-fg");
       var cAcc = document.getElementById("chip-accent");
       var cBdr = document.getElementById("chip-border");
 
-      function extractPalette(url) {
-        var img = new Image();
-        img.crossOrigin = "Anonymous";
-        img.src = url;
-        img.onload = function () {
-          try {
-            var cv = document.createElement("canvas");
-            var cx = cv.getContext("2d");
-            cv.width = 50;
-            cv.height = 50;
-            cx.drawImage(img, 0, 0, 50, 50);
-            var d = cx.getImageData(0, 0, 50, 50).data;
-            var cols = [];
-            for (var i = 0; i < d.length; i += 4) {
-              if (d[i + 3] < 200) continue;
-              var hex =
-                "#" +
-                ((1 << 24) + (d[i] << 16) + (d[i + 1] << 8) + d[i + 2])
-                  .toString(16)
-                  .slice(1);
-              cols.push(hex);
-            }
-            var m = {};
-            cols.forEach(function (c) {
-              m[c] = (m[c] || 0) + 1;
-            });
-            var s = Object.keys(m).sort(function (a, b) {
-              return m[b] - m[a];
-            });
-            if (s[0]) document.getElementById("input-bg").value = s[0];
-            if (s.length > 3) document.getElementById("input-fg").value = s[3];
-            if (s.length > 1)
-              document.getElementById("input-accent").value = s[1];
-            if (s.length > 5)
-              document.getElementById("input-border").value = s[5];
-          } catch (e) {}
-        };
-      }
-
-      // 3. MAIN UPDATE GALLERY FUNCTION
+      // 3. MAIN UPDATE GALLERY FUNCTION (SUPER SAFE AGAINST UNDEFINED)
       function update(i) {
-        const chips = [
-          { el: cBg, color: d.bg, name: "Background" },
-          { el: cFg, color: d.fg, name: "Foreground" },
-          { el: cAcc, color: d.accent, name: "Accent" },
-          { el: cBdr, color: d.border, name: "Border" },
-        ];
+        // Validasi indeks array agar tidak menghasilkan nilai undefined
+        if (isNaN(i) || i < 0 || !setupsData || i >= setupsData.length) {
+          i = 0;
+        }
+        if (setupsData.length === 0) return;
 
-        chips.forEach((chip) => {
-          if (chip.el) {
-            chip.el.style.backgroundColor = chip.color;
-            chip.el.title = `Click to copy ${chip.color}`;
-
-            // Hapus event listener lama agar tidak menumpuk saat update() dipanggil berkali-kali
-            chip.el.replaceWith(chip.el.cloneNode(true));
-            const newChip = document.getElementById(chip.el.id);
-
-            // Tambahkan interaksi klik dan kursor pointer
-            newChip.classList.add(
-              "cursor-pointer",
-              "hover:scale-110",
-              "transition-transform",
-            );
-            newChip.onclick = () => {
-              navigator.clipboard.writeText(chip.color).then(() => {
-                showToast(
-                  `Warna ${chip.name} (${chip.color}) disalin!`,
-                  "success",
-                );
-              });
-            };
-          }
-        });
-
-        if (setupsData.length === 0 || i < 0 || i >= setupsData.length) return;
         idx = i;
         var d = setupsData[i];
+        if (!d) return;
 
+        // Update Main Viewer Image
         if (vImg) {
-          // Tambahkan durasi transisi di HTML/Tailwind jika belum ada (misal: duration-300)
-          vImg.classList.add("opacity-0", "scale-95");
-
-          // Gunakan Image object untuk preload gambar sebelum menampilkannya
-          const tempImg = new Image();
-          tempImg.src = d.img;
-          tempImg.onload = () => {
-            vImg.src = d.img;
-            vImg.alt = d.title;
-            vImg.classList.remove("opacity-0", "scale-95");
-          };
+          vImg.style.opacity = "0";
+          setTimeout(function () {
+            vImg.src = d.img || "";
+            vImg.alt = d.title || "";
+            vImg.style.opacity = "1";
+          }, 150);
         }
 
+        // Update Teks Metadata
         if (vTitle) {
-          vTitle.innerText = d.title;
-          vTitle.style.color = d.fg;
+          vTitle.innerText = d.title || "Untitled";
+          if (d.fg) vTitle.style.color = d.fg;
         }
         if (vCreator) {
-          vCreator.innerText = "@" + d.creator;
-          vCreator.href = "/profile/" + d.creator;
+          vCreator.innerText = d.creator ? "@" + d.creator : "@unknown";
+          vCreator.href = d.creator ? "/profile/" + d.creator : "#";
         }
-        if (vDistro) vDistro.innerText = d.distro;
-        if (vWm) vWm.innerText = d.wm;
+        if (vDistro) vDistro.innerText = d.distro || "-";
+        if (vWm) vWm.innerText = d.wm || "-";
         if (vAccent) {
-          vAccent.innerText = d.accent;
-          vAccent.style.color = d.accent;
+          vAccent.innerText = d.accent || "-";
+          if (d.accent) vAccent.style.color = d.accent;
         }
         if (gCounter) gCounter.innerText = i + 1 + " / " + setupsData.length;
 
+        // Color Palette Chips & Copy to Clipboard
         if (cBg) {
-          cBg.style.backgroundColor = d.bg;
-          cBg.title = `Klik untuk menyalin ${d.bg}`;
-          cBg.style.cursor = "pointer"; // Agar kursor berubah saat di-hover
-          cBg.onclick = function () {
-            navigator.clipboard.writeText(d.bg);
-            if (typeof showToast === "function") {
-              showToast(`Warna Background (${d.bg}) disalin!`, "success");
-            } else {
-              alert(`Warna Background (${d.bg}) disalin!`);
-            }
-          };
+          cBg.style.backgroundColor = d.bg || "transparent";
+          cBg.title = d.bg ? "Klik untuk menyalin: " + d.bg : "";
+          cBg.style.cursor = d.bg ? "pointer" : "default";
+          cBg.onclick = d.bg
+            ? function () {
+                navigator.clipboard.writeText(d.bg);
+                alert("Warna Background " + d.bg + " disalin!");
+              }
+            : null;
         }
         if (cFg) {
-          cFg.style.backgroundColor = d.fg;
-          cFg.title = `Klik untuk menyalin ${d.fg}`;
-          cFg.style.cursor = "pointer";
-          cFg.onclick = function () {
-            navigator.clipboard.writeText(d.fg);
-            if (typeof showToast === "function") {
-              showToast(`Warna Foreground (${d.fg}) disalin!`, "success");
-            } else {
-              alert(`Warna Foreground (${d.fg}) disalin!`);
-            }
-          };
+          cFg.style.backgroundColor = d.fg || "transparent";
+          cFg.title = d.fg ? "Klik untuk menyalin: " + d.fg : "";
+          cFg.style.cursor = d.fg ? "pointer" : "default";
+          cFg.onclick = d.fg
+            ? function () {
+                navigator.clipboard.writeText(d.fg);
+                alert("Warna Foreground " + d.fg + " disalin!");
+              }
+            : null;
         }
         if (cAcc) {
-          cAcc.style.backgroundColor = d.accent;
-          cAcc.title = `Klik untuk menyalin ${d.accent}`;
-          cAcc.style.cursor = "pointer";
-          cAcc.onclick = function () {
-            navigator.clipboard.writeText(d.accent);
-            if (typeof showToast === "function") {
-              showToast(`Warna Accent (${d.accent}) disalin!`, "success");
-            } else {
-              alert(`Warna Accent (${d.accent}) disalin!`);
-            }
-          };
+          cAcc.style.backgroundColor = d.accent || "transparent";
+          cAcc.title = d.accent ? "Klik untuk menyalin: " + d.accent : "";
+          cAcc.style.cursor = d.accent ? "pointer" : "default";
+          cAcc.onclick = d.accent
+            ? function () {
+                navigator.clipboard.writeText(d.accent);
+                alert("Warna Accent " + d.accent + " disalin!");
+              }
+            : null;
         }
         if (cBdr) {
-          cBdr.style.backgroundColor = d.border;
-          cBdr.title = `Klik untuk menyalin ${d.border}`;
-          cBdr.style.cursor = "pointer";
-          cBdr.onclick = function () {
-            navigator.clipboard.writeText(d.border);
-            if (typeof showToast === "function") {
-              showToast(`Warna Border (${d.border}) disalin!`, "success");
-            } else {
-              alert(`Warna Border (${d.border}) disalin!`);
-            }
-          };
+          cBdr.style.backgroundColor = d.border || "transparent";
+          cBdr.title = d.border ? "Klik untuk menyalin: " + d.border : "";
+          cBdr.style.cursor = d.border ? "pointer" : "default";
+          cBdr.onclick = d.border
+            ? function () {
+                navigator.clipboard.writeText(d.border);
+                alert("Warna Border " + d.border + " disalin!");
+              }
+            : null;
         }
-        if (dCard) dCard.style.backgroundColor = d.bg + "0D";
+        if (dCard)
+          dCard.style.backgroundColor = d.bg ? d.bg + "0D" : "transparent";
 
-        // LOGIKA BARU VOTE & BASH INSTALLER
+        // Panel Deskripsi & Vote Score
         var panelDesc = document.getElementById("panel-description");
         var panelVoteScore = document.getElementById("panel-vote-score");
 
         if (panelDesc)
           panelDesc.innerText =
             d.description || "Ricer ini malas menulis deskripsi.";
-        if (panelVoteScore) panelVoteScore.innerText = d.voteScore || "0";
+        if (panelVoteScore)
+          panelVoteScore.innerText =
+            d.voteScore !== undefined ? d.voteScore : "0";
 
+        // Sinkronisasi Tombol Vote
         var upBtn = document.getElementById("vote-up-btn");
         var downBtn = document.getElementById("vote-down-btn");
 
@@ -1324,13 +1214,14 @@ const def = setups[0] || {
               : "text-zinc-400 hover:text-blue-500 hover:bg-blue-500/10");
 
           upBtn.onclick = function () {
-            sendVote(d.id, 1);
+            if (typeof sendVote === "function") sendVote(d.id, 1);
           };
           downBtn.onclick = function () {
-            sendVote(d.id, -1);
+            if (typeof sendVote === "function") sendVote(d.id, -1);
           };
         }
 
+        // Bash Installer Box Link Builder
         var bashBox = document.getElementById("panel-bash-box");
         var bashCode = document.getElementById("panel-bash-code");
         var copyBtn = document.getElementById("panel-copy-btn");
@@ -1346,7 +1237,7 @@ const def = setups[0] || {
             if (copyBtn) {
               copyBtn.onclick = function () {
                 navigator.clipboard.writeText(cmd);
-                showToast("Command installer disalin ke clipboard!");
+                alert("Command installer disalin ke clipboard!");
               };
             }
             bashBox.classList.remove("hidden");
@@ -1355,6 +1246,7 @@ const def = setups[0] || {
           }
         }
 
+        // Toggle Class Aktif di Navigasi Thumbnail Bawah
         document.querySelectorAll(".thumb-nav-btn").forEach(function (t, ti) {
           if (ti === i) {
             t.classList.add("border-blue-600", "shadow-md");
@@ -1365,6 +1257,7 @@ const def = setups[0] || {
           }
         });
 
+        // Toggle Class Aktif di List Feed Kiri
         document.querySelectorAll(".setup-btn").forEach(function (b, bi) {
           if (bi === i) {
             b.classList.add(
@@ -1384,290 +1277,146 @@ const def = setups[0] || {
         });
       }
 
-      // 4. FUNCTION API SEND VOTE
+      // 4. VOTE API NETWORK REQUEST HANDLER
       async function sendVote(id, dir) {
-        // Optimistic UI Update: Langsung ubah UI seolah-olah sukses
-        const d = setupsData.find((s) => s.id === id);
-        if (!d) return;
-
-        const previousUserVote = d.userVoted;
-
-        // Jika user klik tombol yang sama (unvote)
-        if (previousUserVote === dir) {
-          d.voteScore -= dir;
-          d.userVoted = 0;
-        } else {
-          // Jika ganti vote atau vote baru
-          d.voteScore += dir - previousUserVote;
-          d.userVoted = dir;
-        }
-
-        update(idx); // Render ulang UI dengan data baru
-
         try {
-          const r = await fetch("/api/vote", {
+          var r = await fetch("/api/vote", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dotfile_id: parseInt(id), direction: dir }),
           });
-
-          if (!r.ok) {
+          if (r.ok) {
+            window.location.reload();
+          } else {
             if (r.status === 401) {
-              showToast(
-                "Kamu harus login via GitHub terlebih dahulu!",
-                "error",
-              );
+              alert("Kamu harus login via GitHub terlebih dahulu!");
             } else {
-              showToast("Gagal melakukan vote.", "error");
+              alert("Gagal melakukan vote.");
             }
-            // Revert UI jika API gagal
-            d.voteScore -= dir - previousUserVote;
-            d.userVoted = previousUserVote;
-            update(idx);
           }
         } catch (err) {
           console.error("Vote network error:", err);
-          showToast("Terjadi kesalahan jaringan.", "error");
         }
       }
 
-      // 5. EVENT LISTENERS
-      // Menggunakan parameter ke-2 dari forEach, yaitu 'i' (urutan index 0, 1, 2...)
+      // 5. NAVIGASI TOMBOL PREV-NEXT & KEYBOARD SHORTCUT
+      var prevBtn = document.getElementById("prev-btn");
+      var nextBtn = document.getElementById("next-btn");
+
+      if (prevBtn) {
+        prevBtn.onclick = function () {
+          if (idx > 0) update(idx - 1);
+        };
+      }
+      if (nextBtn) {
+        nextBtn.onclick = function () {
+          if (idx < setupsData.length - 1) update(idx + 1);
+        };
+      }
+
+      document.addEventListener("keydown", function (e) {
+        if (
+          document.activeElement.tagName === "INPUT" ||
+          document.activeElement.tagName === "TEXTAREA"
+        )
+          return;
+        if (e.key === "ArrowLeft" && idx > 0) update(idx - 1);
+        if (e.key === "ArrowRight" && idx < setupsData.length - 1)
+          update(idx + 1);
+      });
+
+      // 6. EVENT BINDING MENGGUNAKAN FOREACH INDEX (SOLUSI ANTI MACET)
       document.querySelectorAll(".setup-btn").forEach(function (b, i) {
-        b.addEventListener("click", function () {
-          update(i); // Langsung lempar index 'i' yang dijamin berupa angka valid
-        });
+        b.onclick = function () {
+          update(i);
+        };
       });
 
       document.querySelectorAll(".thumb-nav-btn").forEach(function (t, i) {
-        t.addEventListener("click", function () {
+        t.onclick = function () {
           update(i);
-        });
+        };
       });
 
-      var prevBtn = document.getElementById("prev-btn");
-      if (prevBtn)
-        prevBtn.addEventListener("click", function () {
-          var t = idx - 1;
-          if (t < 0) t = setupsData.length - 1;
-          update(t);
-        });
+      // 7. FILE UPLOAD HANDLER & COLOR PALETTE AUTO EXTRACTOR
+      var uploadBtn = document.getElementById("upload-trigger");
+      var fileInput = document.getElementById("wallpaper-file");
+      var hiddenUrl = document.getElementById("wallpaper-url-input");
+      var submitBtn = document.getElementById("submit-setup-btn");
 
-      var nextBtn = document.getElementById("next-btn");
-      if (nextBtn)
-        nextBtn.addEventListener("click", function () {
-          var t = idx + 1;
-          if (t >= setupsData.length) t = 0;
-          update(t);
-        });
-
-      var randomBtn = document.getElementById("random-btn");
-      if (randomBtn)
-        randomBtn.addEventListener("click", function () {
-          if (setupsData.length <= 1) return;
-          var t;
-          do {
-            t = Math.floor(Math.random() * setupsData.length);
-          } while (t === idx);
-          update(t);
-        });
-
-      // Fullscreen
-      var fsO = document.getElementById("fullscreen-overlay");
-      var fsI = document.getElementById("fullscreen-img");
-      function openFs() {
-        if (!setupsData[idx]) return;
-        fsI.src = setupsData[idx].img;
-        fsO.classList.remove("hidden");
-        fsO.classList.add("flex");
-        document.body.style.overflow = "hidden";
-      }
-      window.closeFullscreen = function () {
-        fsO.classList.add("hidden");
-        fsO.classList.remove("flex");
-        document.body.style.overflow = "";
-      };
-      document
-        .getElementById("viewer-container")
-        .addEventListener("dblclick", openFs);
-      document
-        .getElementById("fullscreen-btn")
-        .addEventListener("click", openFs);
-
-      document
-        .getElementById("share-btn")
-        .addEventListener("click", function () {
-          var url =
-            window.location.origin + "/#setup-" + (setupsData[idx]?.id || "");
-          navigator.clipboard.writeText(url).then(function () {
-            showToast("Link copied!");
-          });
-        });
-
-      document.addEventListener("keydown", function (e) {
-        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
-          return;
-        if (e.key === "ArrowLeft" && prevBtn) prevBtn.click();
-        if (e.key === "ArrowRight" && nextBtn) nextBtn.click();
-        if ((e.key === "f" || e.key === "F") && !fsO.classList.contains("flex"))
-          openFs();
-        if (e.key === "Escape" && fsO.classList.contains("flex"))
-          window.closeFullscreen();
-      });
-
-      function doSearch(q) {
-        q = q.toLowerCase().trim();
-        document.querySelectorAll(".feed-item").forEach(function (el) {
-          el.style.display =
-            !q || (el.getAttribute("data-search") || "").includes(q)
-              ? ""
-              : "none";
-        });
-      }
-      document
-        .getElementById("global-search")
-        ?.addEventListener("input", function (e) {
-          doSearch(e.target.value);
-        });
-      document
-        .getElementById("mobile-search")
-        ?.addEventListener("input", function (e) {
-          doSearch(e.target.value);
-        });
-
-      // IMAGE UPLOAD
-      var dropZone = document.getElementById("drop-zone");
-      var fileInput = document.getElementById("file-input");
-      var hiddenUrl = document.getElementById("wallpaper-url-hidden");
-      if (dropZone && fileInput) {
-        var IMGBB_KEY = "27fcbfe78005a53ef4160cf973e32a33";
-        var uploadEmpty = document.getElementById("upload-empty");
-        var uploadPreview = document.getElementById("upload-preview");
-        var previewImg = document.getElementById("preview-img");
-        var previewOverlay = document.getElementById("preview-overlay");
-        var removeBtn = document.getElementById("remove-preview");
-        var progressWrap = document.getElementById("upload-progress");
-        var progressBar = document.getElementById("upload-progress-bar");
-        var submitBtn = document.getElementById("submit-btn");
-        var errorMsg = document.getElementById("upload-error-msg");
-
-        dropZone.addEventListener("click", function () {
+      if (uploadBtn && fileInput) {
+        uploadBtn.addEventListener("click", function () {
           fileInput.click();
         });
-        dropZone.addEventListener("dragover", function (e) {
-          e.preventDefault();
-          dropZone.classList.add("border-blue-400");
-        });
-        dropZone.addEventListener("dragleave", function () {
-          dropZone.classList.remove("border-blue-400");
-        });
-        dropZone.addEventListener("drop", function (e) {
-          e.preventDefault();
-          dropZone.classList.remove("border-blue-400");
-          if (e.dataTransfer.files.length > 0) {
-            fileInput.files = e.dataTransfer.files;
-            fileInput.dispatchEvent(new Event("change"));
-          }
-        });
 
-        fileInput.addEventListener("change", function (e) {
-          if (e.target.files.length === 0) return;
-          var file = e.target.files[0];
-          errorMsg.classList.add("hidden");
+        fileInput.addEventListener("change", async function () {
+          if (!fileInput.files || fileInput.files.length === 0) return;
+          uploadBtn.innerText = "Uploading…";
+          uploadBtn.disabled = true;
 
-          var reader = new FileReader();
-          reader.onload = function (ev) {
-            previewImg.src = ev.target.result;
-            uploadEmpty.classList.add("hidden");
-            uploadPreview.classList.remove("hidden");
-            previewOverlay.classList.remove("hidden");
-            removeBtn.classList.add("hidden");
-            progressWrap.classList.remove("hidden");
-            progressBar.style.width = "0%";
-          };
-          reader.readAsDataURL(file);
+          var formData = new FormData();
+          formData.append("image", fileInput.files[0]);
 
-          var pi = setInterval(function () {
-            var w = parseFloat(progressBar.style.width) || 0;
-            if (w < 80) progressBar.style.width = w + Math.random() * 10 + "%";
-          }, 400);
+          try {
+            var res = await fetch(
+              "https://api.imgbb.com/1/upload?key=698e6b19a16f272a81878893bd6c15bf",
+              {
+                method: "POST",
+                body: formData,
+              },
+            );
+            var json = await res.json();
+            if (json.success) {
+              hiddenUrl.value = json.data.url;
+              uploadBtn.innerText = "✓ Uploaded";
+              uploadBtn.classList.remove("bg-blue-600");
+              uploadBtn.classList.add("bg-green-600");
 
-          submitBtn.disabled = true;
+              var paletteRes = await fetch(
+                "/api/palette?url=" + encodeURIComponent(json.data.url),
+              );
+              var paletteJson = await paletteRes.json();
+              if (paletteJson.success) {
+                var bgIn = document.getElementById("bg_color");
+                var fgIn = document.getElementById("fg_color");
+                var acIn = document.getElementById("accent_color");
+                var bdIn = document.getElementById("border_color");
 
-          var fd = new FormData();
-          fd.append("image", file);
-
-          fetch("https://api.imgbb.com/1/upload?key=" + IMGBB_KEY, {
-            method: "POST",
-            body: fd,
-          })
-            .then(function (r) {
-              return r.json();
-            })
-            .then(function (res) {
-              clearInterval(pi);
-              if (res.success) {
-                hiddenUrl.value = res.data.url;
-                progressBar.style.width = "100%";
-                setTimeout(function () {
-                  progressWrap.classList.add("hidden");
-                }, 400);
-                previewOverlay.classList.add("hidden");
-                removeBtn.classList.remove("hidden");
-                submitBtn.disabled = false;
-                try {
-                  extractPalette(res.data.url);
-                } catch (x) {}
-              } else {
-                fail("Upload failed: " + (res.error?.message || "Unknown"));
+                if (bgIn) bgIn.value = paletteJson.palette.bg;
+                if (fgIn) fgIn.value = paletteJson.palette.fg;
+                if (acIn) acIn.value = paletteJson.palette.accent;
+                if (bdIn) bdIn.value = paletteJson.palette.border;
               }
-            })
-            .catch(function () {
-              fail("Network error");
-            });
-
-          function fail(msg) {
-            clearInterval(pi);
-            progressBar.style.width = "100%";
-            progressBar.style.backgroundColor = "#ef4444";
-            setTimeout(function () {
-              progressWrap.classList.add("hidden");
-              progressBar.style.width = "0%";
-              progressBar.style.backgroundColor = "";
-            }, 2000);
-            previewOverlay.innerHTML =
-              '<div class="text-center"><svg class="w-6 h-6 text-red-400 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg><p class="text-xs font-bold text-red-300">' +
-              msg +
-              "</p></div>";
-            submitBtn.disabled = false;
-            errorMsg.innerText = msg;
-            errorMsg.classList.remove("hidden");
+            } else {
+              alert("Upload failed.");
+              uploadBtn.innerText = "Upload Screenshot";
+              uploadBtn.disabled = false;
+            }
+          } catch (err) {
+            console.error(err);
+            alert("Error uploading.");
+            uploadBtn.innerText = "Upload Screenshot";
+            uploadBtn.disabled = false;
           }
         });
-
-        removeBtn.addEventListener("click", function (e) {
-          e.stopPropagation();
-          previewImg.src = "";
-          hiddenUrl.value = "";
-          fileInput.value = "";
-          uploadPreview.classList.add("hidden");
-          uploadEmpty.classList.remove("hidden");
-        });
-
-        document
-          .getElementById("share-form")
-          .addEventListener("submit", function (e) {
-            if (!hiddenUrl.value) {
-              e.preventDefault();
-              showToast("Upload a screenshot first!");
-              return;
-            }
-            submitBtn.innerText = "Saving…";
-            submitBtn.disabled = true;
-          });
       }
 
-      // GISCUS SYNC
+      var shareForm = document.getElementById("share-form");
+      if (shareForm) {
+        shareForm.addEventListener("submit", function (e) {
+          if (hiddenUrl && !hiddenUrl.value) {
+            e.preventDefault();
+            alert("Upload a screenshot first!");
+            return;
+          }
+          if (submitBtn) {
+            submitBtn.innerText = "Saving…";
+            submitBtn.disabled = true;
+          }
+        });
+      }
+
+      // 8. GISCUS SYNC HANDLER
       function syncGiscus() {
         var dk = document.documentElement.classList.contains("dark");
         var gs = document.getElementById("giscus-script");
@@ -1684,34 +1433,20 @@ const def = setups[0] || {
         attributeFilter: ["class"],
       });
 
-      // 1. PASTIKAN FUNGSI CLICK PADA TOMBOL FEED LIST JUGA AMAN
-      // Cari baris di mana kamu memberikan event listener klik pada `.setup-btn` atau tombol navigasi thumbnail,
-      // pastikan fungsinya mengoper indeks angka yang valid, bukan ID database langsung.
-
-      // 2. REVISI PADA INIT URL DEEP LINK HASH (Ganti bagian ini di kodemu)
+      // 9. INIT URL DEEP LINK HASH (MENGURANGI TYPE MISMATCH STRING VS NUMBER)
       var hash = window.location.hash;
       var startIdx = 0;
-
       if (hash && hash.startsWith("#setup-")) {
         var tid = hash.replace("#setup-", "");
         var fi = setupsData.findIndex(function (s) {
-          // Paksa kedua ID menjadi String agar aman dari Type Mismatch (String vs Number)
           return String(s.id).trim() === String(tid).trim();
         });
-        if (fi >= 0) {
-          startIdx = fi;
-        }
+        if (fi >= 0) startIdx = fi;
       }
 
-      // Jalankan update awal hanya jika data setupsData benar-benar ada dan tidak kosong
       if (setupsData && setupsData.length > 0) {
-        // Amankan jika startIdx entah bagaimana caranya bernilai di luar range
-        if (startIdx < 0 || startIdx >= setupsData.length) {
-          startIdx = 0;
-        }
         update(startIdx);
       }
-
       syncGiscus();
     });
   </script>
