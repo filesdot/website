@@ -6,63 +6,6 @@ const sessionCookie = Astro.cookies.get("user_session");
 const user = sessionCookie ? JSON.parse(sessionCookie.value) : null;
 let setups: any[] = [];
 
-// ═══ POST HANDLER (CREATE + UPDATE) ═══
-if (Astro.request.method === "POST") {
-  if (!user) return Astro.redirect("/?error=unauthorized");
-  try {
-    const data = await Astro.request.formData();
-    const action = data.get("action");
-    const title = data.get("title")?.toString().trim();
-    const distro = data.get("distro")?.toString().trim();
-    const wm_de = data.get("wm_de")?.toString().trim();
-    const wallpaper_url = data.get("wallpaper_url")?.toString().trim();
-    const bg_color = data.get("bg_color")?.toString().trim();
-    const fg_color = data.get("fg_color")?.toString().trim();
-    const accent_color = data.get("accent_color")?.toString().trim();
-    const border_color = data.get("border_color")?.toString().trim();
-
-    const description = data.get("description")?.toString().trim() || "";
-    const github_url = data.get("github_url")?.toString().trim() || "";
-
-    if (!title || !distro || !wm_de || !wallpaper_url || !github_url) {
-      return Astro.redirect("/?error=missing_fields");
-    }
-    if (!github_url.endsWith(".git")) {
-      return Astro.redirect("/?error=invalid_git_url");
-    }
-    if (
-      !wallpaper_url.startsWith("https://i.ibb.co/") &&
-      !wallpaper_url.match(/\.(jpeg|jpg|gif|png)$/)
-    ) {
-      return Astro.redirect("/?error=invalid_image_url");
-    }
-
-    if (action === "update") {
-      const id = data.get("setup_id")?.toString();
-      if (!id) return Astro.redirect("/?error=missing_id");
-      const [existing] =
-        await sql`SELECT user_id FROM dotfiles WHERE id = ${parseInt(id)}`;
-      if (existing && existing.user_id === user.id) {
-        await sql`UPDATE dotfiles SET title=${title}, distro=${distro}, wm_de=${wm_de}, wallpaper_url=${wallpaper_url}, description=${description}, github_url=${github_url} WHERE id = ${parseInt(id)}`;
-        await sql`UPDATE dotfile_themes SET bg_color=${bg_color}, fg_color=${fg_color}, accent_color=${accent_color}, border_color=${border_color} WHERE dotfile_id = ${parseInt(id)}`;
-      }
-    } else {
-      const [row] = await sql`
-        INSERT INTO dotfiles (title, distro, wm_de, wallpaper_url, user_id, description, github_url)
-        VALUES (${title}, ${distro}, ${wm_de}, ${wallpaper_url}, ${user.id}, ${description}, ${github_url}) RETURNING id
-      `;
-      await sql`
-        INSERT INTO dotfile_themes (dotfile_id, bg_color, fg_color, accent_color, border_color)
-        VALUES (${row.id}, ${bg_color}, ${fg_color}, ${accent_color}, ${border_color})
-      `;
-    }
-    return Astro.redirect("/?saved=1");
-  } catch (err) {
-    console.error("CRUD error:", err);
-    return Astro.redirect("/?error=save_failed");
-  }
-}
-
 // ═══ FETCH DATA FROM DB ═══
 try {
   setups = await sql`
@@ -1143,23 +1086,65 @@ const def = setups[0] || {
     // 4. NETWORK VOTE API PIPELINE HANDLER
     async function sendVote(id, dir) {
       try {
+        // Jika user mengklik tombol yang sama yang sudah aktif, batalkan vote (ubah jadi 0)
+        var currentSetup = setupsData.find(function (s) {
+          return String(s.id) === String(id);
+        });
+        if (currentSetup && currentSetup.userVoted === dir) {
+          dir = 0;
+        }
+
         var r = await fetch("/api/vote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ dotfile_id: parseInt(id), direction: dir }),
         });
+
         if (r.ok) {
-          window.location.reload();
+          var resData = await r.json();
+          if (resData.success) {
+            if (currentSetup) {
+              currentSetup.voteScore = resData.newScore;
+              currentSetup.userVoted = resData.userVoted;
+
+              // Sinkronisasikan skor baru ke atribut data tombol feed sisi kiri agar saat diklik ulang angkanya tidak reset
+              var feedBtn = document.querySelector(
+                `.setup-btn[data-id="${id}"]`,
+              );
+              if (feedBtn) {
+                feedBtn.setAttribute("data-votescore", resData.newScore);
+                feedBtn.setAttribute("data-uservoted", resData.userVoted);
+              }
+
+              // Perbarui teks skor pada panel kanan saat ini secara instan
+              if (panelVoteScore) panelVoteScore.innerText = resData.newScore;
+
+              // Evaluasi ulang style warna aktif/tidak pada tombol panah vote
+              if (upBtn && downBtn) {
+                upBtn.className =
+                  "p-1.5 rounded-lg transition active:scale-90 " +
+                  (resData.userVoted === 1
+                    ? "text-orange-500 bg-orange-500/10"
+                    : "text-zinc-400 hover:text-orange-500 hover:bg-orange-500/10");
+                downBtn.className =
+                  "p-1.5 rounded-lg transition active:scale-90 " +
+                  (resData.userVoted === -1
+                    ? "text-blue-500 bg-blue-500/10"
+                    : "text-zinc-400 hover:text-blue-500 hover:bg-blue-500/10");
+              }
+            }
+            showToast("Skor ricing diperbarui!", "success");
+          }
         } else {
           if (r.status === 401) {
             showToast("Kamu harus login via GitHub terlebih dahulu!", "error");
           } else {
-            showToast("Gagal memproses vote server.", "error");
+            showToast("Gagal memproses penilaian.", "error");
           }
         }
       } catch (err) {
         console.error("Vote request error:", err);
-        showToast("Terjadi kesalahan jaringan sistem.", "error");
+        showToast("Terjadi gangguan jaringan.", "error");
       }
     }
 
