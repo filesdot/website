@@ -1247,19 +1247,55 @@ const def = setups[0] || {
 
         if (cBg) {
           cBg.style.backgroundColor = d.bg;
-          cBg.title = d.bg;
+          cBg.title = `Klik untuk menyalin ${d.bg}`;
+          cBg.style.cursor = "pointer"; // Agar kursor berubah saat di-hover
+          cBg.onclick = function () {
+            navigator.clipboard.writeText(d.bg);
+            if (typeof showToast === "function") {
+              showToast(`Warna Background (${d.bg}) disalin!`, "success");
+            } else {
+              alert(`Warna Background (${d.bg}) disalin!`);
+            }
+          };
         }
         if (cFg) {
           cFg.style.backgroundColor = d.fg;
-          cFg.title = d.fg;
+          cFg.title = `Klik untuk menyalin ${d.fg}`;
+          cFg.style.cursor = "pointer";
+          cFg.onclick = function () {
+            navigator.clipboard.writeText(d.fg);
+            if (typeof showToast === "function") {
+              showToast(`Warna Foreground (${d.fg}) disalin!`, "success");
+            } else {
+              alert(`Warna Foreground (${d.fg}) disalin!`);
+            }
+          };
         }
         if (cAcc) {
           cAcc.style.backgroundColor = d.accent;
-          cAcc.title = d.accent;
+          cAcc.title = `Klik untuk menyalin ${d.accent}`;
+          cAcc.style.cursor = "pointer";
+          cAcc.onclick = function () {
+            navigator.clipboard.writeText(d.accent);
+            if (typeof showToast === "function") {
+              showToast(`Warna Accent (${d.accent}) disalin!`, "success");
+            } else {
+              alert(`Warna Accent (${d.accent}) disalin!`);
+            }
+          };
         }
         if (cBdr) {
           cBdr.style.backgroundColor = d.border;
-          cBdr.title = d.border;
+          cBdr.title = `Klik untuk menyalin ${d.border}`;
+          cBdr.style.cursor = "pointer";
+          cBdr.onclick = function () {
+            navigator.clipboard.writeText(d.border);
+            if (typeof showToast === "function") {
+              showToast(`Warna Border (${d.border}) disalin!`, "success");
+            } else {
+              alert(`Warna Border (${d.border}) disalin!`);
+            }
+          };
         }
         if (dCard) dCard.style.backgroundColor = d.bg + "0D";
 
