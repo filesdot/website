@@ -6,80 +6,151 @@ const sessionCookie = Astro.cookies.get("user_session");
 const user = sessionCookie ? JSON.parse(sessionCookie.value) : null;
 let setups: any[] = [];
 
-// ═══ BACKEND HANDLER UNTUK MENANGKAP AJAX POST RICE ═══
+// ═══ BACKEND HANDLER: CRUD PROSES (CREATE, EDIT, DELETE) ═══
 if (Astro.request.method === "POST") {
   if (!user) {
     return new Response(
       JSON.stringify({ success: false, error: "Harap login terlebih dahulu!" }),
-      {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      },
+      { status: 401 },
     );
   }
 
   try {
     const data = await Astro.request.formData();
+    const action = data.get("action")?.toString() || "create"; // Ambil jenis aksi form
+    const setupId = data.get("setup_id")?.toString(); // ID target untuk Edit/Delete
 
-    const title = data.get("title")?.toString().trim() || "Untitled Spec";
-    const distro = data.get("distro")?.toString().trim() || "Arch Linux";
-    const wm_de = data.get("wm_de")?.toString().trim() || "Hyprland";
-    const description = data.get("description")?.toString().trim() || "";
-    const github_url = data.get("github_url")?.toString().trim() || "";
-    const wallpaper_url = data.get("wallpaper_url")?.toString().trim() || "";
+    // ❌ AKSI 1: KONDISI DELETE (HAPUS RICE)
+    if (action === "delete") {
+      if (!setupId)
+        return new Response(
+          JSON.stringify({ success: false, error: "ID tidak valid" }),
+          { status: 400 },
+        );
 
-    const bg_color = data.get("bg_color")?.toString().trim() || "#1e1e2e";
-    const fg_color = data.get("fg_color")?.toString().trim() || "#cdd6f4";
-    const accent_color =
-      data.get("accent_color")?.toString().trim() || "#cba6f7";
-    const border_color =
-      data.get("border_color")?.toString().trim() || "#313244";
+      // Hapus tema terkait terlebih dahulu karena batasan Foreign Key
+      await sql`
+        DELETE FROM dotfile_themes 
+        WHERE dotfile_id = ${setupId} 
+        AND EXISTS (SELECT 1 FROM dotfiles WHERE id = ${setupId} AND user_id = ${user.id})
+      `;
 
-    if (!wallpaper_url) {
+      // Hapus data dotfile utama jika benar milik user yang sedang login
+      const result = await sql`
+        DELETE FROM dotfiles 
+        WHERE id = ${setupId} AND user_id = ${user.id}
+        RETURNING id
+      `;
+
+      if (result.length === 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Kamu tidak berhak menghapus rice ini!",
+          }),
+          { status: 403 },
+        );
+      }
+
       return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Tunggu gambar selesai diunggah!",
-        }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
+        JSON.stringify({ success: true, message: "Rice berhasil dihapus" }),
+        { status: 200 },
       );
     }
 
-    // A. Simpan ke tabel 'dotfiles'
-    const [newDotfile] = await sql`
-      INSERT INTO dotfiles (title, distro, wm_de, description, github_url, wallpaper_url, user_id)
-      VALUES (${title}, ${distro}, ${wm_de}, ${description}, ${github_url}, ${wallpaper_url}, ${user.id})
-      RETURNING id
-    `;
+    // 📝 AKSI 2: KONDISI EDIT (UPDATE DATA RICE & PALET WARNA)
+    if (action === "edit") {
+      if (!setupId)
+        return new Response(
+          JSON.stringify({ success: false, error: "ID tidak valid" }),
+          { status: 400 },
+        );
 
-    // B. Simpan ke tabel 'dotfile_themes'
-    if (newDotfile && newDotfile.id) {
-      await sql`
-        INSERT INTO dotfile_themes (dotfile_id, bg_color, fg_color, accent_color, border_color)
-        VALUES (${newDotfile.id}, ${bg_color}, ${fg_color}, ${accent_color}, ${border_color})
+      const title = data.get("title")?.toString().trim() || "Untitled Spec";
+      const distro = data.get("distro")?.toString().trim() || "Arch Linux";
+      const wm_de = data.get("wm_de")?.toString().trim() || "Hyprland";
+      const description = data.get("description")?.toString().trim() || "";
+      const github_url = data.get("github_url")?.toString().trim() || "";
+      const wallpaper_url = data.get("wallpaper_url")?.toString().trim() || "";
+
+      const bg_color = data.get("bg_color")?.toString().trim() || "#1e1e2e";
+      const fg_color = data.get("fg_color")?.toString().trim() || "#cdd6f4";
+      const accent_color =
+        data.get("accent_color")?.toString().trim() || "#cba6f7";
+      const border_color =
+        data.get("border_color")?.toString().trim() || "#313244";
+
+      // Jalankan update pada spesifikasi dotfiles jika user_id cocok
+      const updateFile = await sql`
+        UPDATE dotfiles 
+        SET title = ${title}, distro = ${distro}, wm_de = ${wm_de}, description = ${description}, github_url = ${github_url}, wallpaper_url = ${wallpaper_url}
+        WHERE id = ${setupId} AND user_id = ${user.id}
+        RETURNING id
       `;
+
+      if (updateFile.length === 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Gagal mengedit, akses ditolak!",
+          }),
+          { status: 403 },
+        );
+      }
+
+      // Jalankan update pada skema warna tema terkait
+      await sql`
+        UPDATE dotfile_themes 
+        SET bg_color = ${bg_color}, fg_color = ${fg_color}, accent_color = ${accent_color}, border_color = ${border_color}
+        WHERE dotfile_id = ${setupId}
+      `;
+
+      return new Response(
+        JSON.stringify({ success: true, message: "Rice berhasil diperbarui" }),
+        { status: 200 },
+      );
     }
 
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    // ➕ AKSI 3: KONDISI KODE CREATE LAMA KAMU (DEFAULT JIKA BUKAN EDIT/DELETE)
+    if (action === "create") {
+      const title = data.get("title")?.toString().trim() || "Untitled Spec";
+      const distro = data.get("distro")?.toString().trim() || "Arch Linux";
+      const wm_de = data.get("wm_de")?.toString().trim() || "Hyprland";
+      const description = data.get("description")?.toString().trim() || "";
+      const github_url = data.get("github_url")?.toString().trim() || "";
+      const wallpaper_url = data.get("wallpaper_url")?.toString().trim() || "";
+
+      const bg_color = data.get("bg_color")?.toString().trim() || "#1e1e2e";
+      const fg_color = data.get("fg_color")?.toString().trim() || "#cdd6f4";
+      const accent_color =
+        data.get("accent_color")?.toString().trim() || "#cba6f7";
+      const border_color =
+        data.get("border_color")?.toString().trim() || "#313244";
+
+      const [newDotfile] = await sql`
+        INSERT INTO dotfiles (title, distro, wm_de, description, github_url, wallpaper_url, user_id)
+        VALUES (${title}, ${distro}, ${wm_de}, ${description}, ${github_url}, ${wallpaper_url}, ${user.id})
+        RETURNING id
+      `;
+
+      if (newDotfile && newDotfile.id) {
+        await sql`
+          INSERT INTO dotfile_themes (dotfile_id, bg_color, fg_color, accent_color, border_color)
+          VALUES (${newDotfile.id}, ${bg_color}, ${fg_color}, ${accent_color}, ${border_color})
+        `;
+      }
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }
   } catch (err) {
-    console.error("Gagal melakukan penulisan ke database:", err);
+    console.error("CRUD Error:", err);
     return new Response(
       JSON.stringify({ success: false, error: "Database transaction failure" }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
+      { status: 500 },
     );
   }
 }
 
-// ═══ FETCH DATA FROM DB ═══
+// ═══ FETCH DATA FROM DB (Biarkan tetap seperti kode aslimu) ═══
 try {
   setups = await sql`
     SELECT d.id, d.title, d.distro, d.wm_de, d.wallpaper_url, d.user_id, d.description, d.github_url,
@@ -353,6 +424,18 @@ const def = setups[0] || {
           {
             user ? (
               <form id="share-form" method="POST" class="space-y-3.5">
+                <input
+                  type="hidden"
+                  name="action"
+                  id="form-action"
+                  value="create"
+                />
+                <input
+                  type="hidden"
+                  name="setup_id"
+                  id="form-setup-id"
+                  value=""
+                />
                 <input type="hidden" name="action" value="create" />
                 <input
                   type="hidden"
@@ -645,6 +728,23 @@ const def = setups[0] || {
                 >
                   {def.title}
                 </h2>
+                <div
+                  id="owner-controls-wrap"
+                  class="hidden items-center gap-2 mt-2"
+                >
+                  <button
+                    id="owner-edit-btn"
+                    class="px-3 py-1.5 text-xs bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition font-medium"
+                  >
+                    Edit Spec
+                  </button>
+                  <button
+                    id="owner-delete-btn"
+                    class="px-3 py-1.5 text-xs bg-red-500 hover:bg-red-600 text-white rounded-lg transition font-medium"
+                  >
+                    Hapus Setup
+                  </button>
+                </div>
                 <p
                   class="text-xs text-zinc-400 dark:text-zinc-500 mt-1 font-medium"
                 >
@@ -1045,6 +1145,19 @@ const def = setups[0] || {
       }
       if (gCounter) gCounter.innerText = i + 1 + " / " + setupsData.length;
 
+      // 💡 MANAJEMEN TOMBOL CONTROL EDIT/DELETE
+      var controls = document.getElementById("owner-controls-wrap");
+      if (controls) {
+        // Cek jika ID user login sama dengan ID pembuat rice
+        if (currentUserId && String(item.user_id) === String(currentUserId)) {
+          controls.classList.remove("hidden");
+          controls.classList.add("flex");
+        } else {
+          controls.classList.add("hidden");
+          controls.classList.remove("flex");
+        }
+      }
+
       // C. Color Chips Interaction Configurer
       var hexCopySetup = function (el, hex, name) {
         if (!el) return;
@@ -1170,6 +1283,8 @@ const def = setups[0] || {
         if (currentSetup && currentSetup.userVoted === dir) {
           dir = 0;
         }
+
+        var currentUserId = `${user ? user.id : ""}`; // Menyimpan ID user login saat ini di frontend
 
         var r = await fetch("/api/vote", {
           method: "POST",
@@ -1528,4 +1643,100 @@ const def = setups[0] || {
     }
     syncGiscus();
   });
+
+  // ═══ HANDLER INTERAKSI EDIT & DELETE SISI CLIENT ═══
+  var ownerEditBtn = document.getElementById("owner-edit-btn");
+  var ownerDeleteBtn = document.getElementById("owner-delete-btn");
+
+  // A. Ketika tombol Edit ditekan
+  if (ownerEditBtn) {
+    ownerEditBtn.onclick = function () {
+      // Ambil data aktif dari list feed yang sedang dibuka
+      var currentItem = setupsData[currentIndex];
+      if (!currentItem) return;
+
+      // Isi form dengan data lama agar user tinggal mengubah bagian yang perlu saja
+      document.getElementById("form-action").value = "edit";
+      document.getElementById("form-setup-id").value = currentItem.id;
+
+      if (document.getElementsByName("title")[0])
+        document.getElementsByName("title")[0].value = currentItem.title;
+      if (document.getElementsByName("distro")[0])
+        document.getElementsByName("distro")[0].value = currentItem.distro;
+      if (document.getElementsByName("wm_de")[0])
+        document.getElementsByName("wm_de")[0].value = currentItem.wm_de;
+      if (document.getElementsByName("description")[0])
+        document.getElementsByName("description")[0].value =
+          currentItem.description || "";
+      if (document.getElementsByName("github_url")[0])
+        document.getElementsByName("github_url")[0].value =
+          currentItem.github_url || "";
+
+      // Pasang kembali URL wallpaper lama & tampilkan previewnya
+      if (hiddenUrl) hiddenUrl.value = currentItem.wallpaper_url;
+      if (previewImg) previewImg.src = currentItem.wallpaper_url;
+      if (uploadTrigger) uploadTrigger.classList.add("hidden");
+      if (uploadPreview) uploadPreview.classList.remove("hidden");
+
+      // Isikan kode warna palet bawaan lama
+      if (document.getElementById("bg_color"))
+        document.getElementById("bg_color").value = currentItem.bg_color;
+      if (document.getElementById("fg_color"))
+        document.getElementById("fg_color").value = currentItem.fg_color;
+      if (document.getElementById("accent_color"))
+        document.getElementById("accent_color").value =
+          currentItem.accent_color;
+      if (document.getElementById("border_color"))
+        document.getElementById("border_color").value =
+          currentItem.border_color;
+
+      // Ubah text tombol submit utama agar menyesuaikan konteks
+      if (submitBtn) submitBtn.innerText = "Simpan Perubahan";
+
+      // Buka panel form upload kamu (sesuaikan trigger pembuka panel/modal modal kamu)
+      showToast("Mode pengeditan aktif!", "success");
+    };
+  }
+
+  // B. Ketika tombol Delete ditekan
+  if (ownerDeleteBtn) {
+    ownerDeleteBtn.onclick = function () {
+      var currentItem = setupsData[currentIndex];
+      if (!currentItem) return;
+
+      if (
+        confirm(
+          "Apakah kamu yakin ingin menghapus setup rice '" +
+            currentItem.title +
+            "' ini secara permanen?",
+        )
+      ) {
+        var fd = new FormData();
+        fd.append("action", "delete");
+        fd.append("setup_id", currentItem.id);
+
+        fetch(window.location.pathname, {
+          method: "POST",
+          body: fd,
+        })
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (json) {
+            if (json.success) {
+              showToast("Rice setup sukses terhapus!", "success");
+              setTimeout(function () {
+                window.location.reload();
+              }, 1000);
+            } else {
+              alert(json.error || "Gagal menghapus");
+            }
+          })
+          .catch(function (err) {
+            console.error(err);
+            showToast("Gagal memproses penghapusan data.", "error");
+          });
+      }
+    };
+  }
 </script>
