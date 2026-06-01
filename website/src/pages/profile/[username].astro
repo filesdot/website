@@ -21,6 +21,8 @@ let totalVotes = 0;
 let profileViews = 0;
 
 // ═══ POST HANDLER: UPDATE PROFILE & LOGOUT ═══
+let redirectTarget: string | null = null;
+
 if (Astro.request.method === 'POST') {
   if (!currentUser || !username || currentUser.username.toLowerCase() !== username.toLowerCase()) {
     return Astro.redirect('/?error=unauthorized');
@@ -32,7 +34,7 @@ if (Astro.request.method === 'POST') {
 
     if (action === 'logout') {
       Astro.cookies.delete('user_session', { path: '/' });
-      return Astro.redirect('/gallery');
+      redirectTarget = '/gallery';
     }
 
     if (action === 'update_profile') {
@@ -44,7 +46,6 @@ if (Astro.request.method === 'POST') {
       const twitter = data.get('link_twitter')?.toString().trim() || '';
       const discord = data.get('link_discord')?.toString().trim() || '';
       const website = data.get('link_website')?.toString().trim() || '';
-
       const socialLinks = JSON.stringify({ github, twitter, discord, website });
 
       await sql`
@@ -55,10 +56,16 @@ if (Astro.request.method === 'POST') {
             updated_at = NOW()
         WHERE id = ${currentUser.id}
       `;
-      return Astro.redirect(`/profile/${username}?updated=1`);
+      
+      redirectTarget = `/profile/${username}?updated=1`;
     }
   } catch (err) {
     console.error("Profile update error:", err);
+  }
+
+  // Execute the redirect outside the try/catch block so Astro can handle it properly
+  if (redirectTarget) {
+    return Astro.redirect(redirectTarget);
   }
 }
 
