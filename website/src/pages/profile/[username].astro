@@ -22,7 +22,7 @@ let profileViews = 0;
 
 // ═══ POST HANDLER: UPDATE PROFILE & LOGOUT ═══
 if (Astro.request.method === 'POST') {
-  if (!currentUser || !username || currentUser.username !== username) {
+  if (!currentUser || !username || currentUser.username.toLowerCase() !== username.toLowerCase()) {
     return Astro.redirect('/?error=unauthorized');
   }
 
@@ -68,7 +68,7 @@ if (username) {
       SELECT id, username, avatar_url, bio, readme_md, social_links, 
              created_at, COALESCE(profile_views, 0) as profile_views
       FROM users 
-      WHERE username = ${username}
+      WHERE LOWER(username) = LOWER(${username})
     `;
     
     if (u) {
@@ -89,7 +89,7 @@ if (username) {
                t.bg_color, t.fg_color, t.accent_color,
                COALESCE((SELECT SUM(vote_type) FROM votes WHERE dotfile_id = d.id), 0) as vote_score
         FROM dotfiles d
-        JOIN dotfile_themes t ON d.dotfile_id = d.id
+        JOIN dotfile_themes t ON t.dotfile_id = d.id
         WHERE d.user_id = ${u.id}
         ORDER BY d.created_at DESC
         LIMIT 50
