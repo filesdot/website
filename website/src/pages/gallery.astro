@@ -6,6 +6,79 @@ const sessionCookie = Astro.cookies.get("user_session");
 const user = sessionCookie ? JSON.parse(sessionCookie.value) : null;
 let setups: any[] = [];
 
+// ═══ BACKEND HANDLER UNTUK MENANGKAP AJAX POST RICE ═══
+if (Astro.request.method === "POST") {
+  if (!user) {
+    return new Response(
+      JSON.stringify({ success: false, error: "Harap login terlebih dahulu!" }),
+      {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  }
+
+  try {
+    const data = await Astro.request.formData();
+
+    const title = data.get("title")?.toString().trim() || "Untitled Spec";
+    const distro = data.get("distro")?.toString().trim() || "Arch Linux";
+    const wm_de = data.get("wm_de")?.toString().trim() || "Hyprland";
+    const description = data.get("description")?.toString().trim() || "";
+    const github_url = data.get("github_url")?.toString().trim() || "";
+    const wallpaper_url = data.get("wallpaper_url")?.toString().trim() || "";
+
+    const bg_color = data.get("bg_color")?.toString().trim() || "#1e1e2e";
+    const fg_color = data.get("fg_color")?.toString().trim() || "#cdd6f4";
+    const accent_color =
+      data.get("accent_color")?.toString().trim() || "#cba6f7";
+    const border_color =
+      data.get("border_color")?.toString().trim() || "#313244";
+
+    if (!wallpaper_url) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Tunggu gambar selesai diunggah!",
+        }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // A. Simpan ke tabel 'dotfiles'
+    const [newDotfile] = await sql`
+      INSERT INTO dotfiles (title, distro, wm_de, description, github_url, wallpaper_url, user_id)
+      VALUES (${title}, ${distro}, ${wm_de}, ${description}, ${github_url}, ${wallpaper_url}, ${user.id})
+      RETURNING id
+    `;
+
+    // B. Simpan ke tabel 'dotfile_themes'
+    if (newDotfile && newDotfile.id) {
+      await sql`
+        INSERT INTO dotfile_themes (dotfile_id, bg_color, fg_color, accent_color, border_color)
+        VALUES (${newDotfile.id}, ${bg_color}, ${fg_color}, ${accent_color}, ${border_color})
+      `;
+    }
+
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (err) {
+    console.error("Gagal melakukan penulisan ke database:", err);
+    return new Response(
+      JSON.stringify({ success: false, error: "Database transaction failure" }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  }
+}
+
 // ═══ FETCH DATA FROM DB ═══
 try {
   setups = await sql`
@@ -23,8 +96,9 @@ try {
   console.error("Database fetch error:", err);
 }
 
+// 💡 FIX: Deklarasi objek fallback 'def' jika data DB kosong agar layout tidak error
 const def = setups[0] || {
-  title: "Default Spec",
+  title: "You Offline or The DB is Corrupted",
   distro: "Arch Linux",
   wm_de: "Hyprland",
   creator: "fless",
@@ -33,7 +107,10 @@ const def = setups[0] || {
   accent_color: "#cba6f7",
   border_color: "#313244",
   wallpaper_url:
-    "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200",
+    "https://konachan.net/sample/33d20fb3b67d393337536ca4faf1b391/Konachan.com%20-%20117476%20sample.jpg",
+  description:
+    "Gunakan palet ini sebagai referensi baseline sistem ricing kamu.",
+  github_url: "https://github.com",
 };
 ---
 
@@ -1330,7 +1407,7 @@ const def = setups[0] || {
     var shareForm = document.getElementById("share-form");
     if (shareForm) {
       shareForm.addEventListener("submit", function (e) {
-        e.preventDefault(); // Mencegah reload halaman bawaan agar fetch berjalan penuh
+        e.preventDefault(); // Menahan reload default browser agar data input tidak lenyap
 
         if (hiddenUrl && !hiddenUrl.value) {
           showToast("Unggah screenshot berkas terlebih dahulu!", "error");
@@ -1342,37 +1419,42 @@ const def = setups[0] || {
           submitBtn.disabled = true;
         }
 
-        // 💡 Ambil semua field form secara aman
+        // Ambil payload element form
         var formData = new FormData(shareForm);
 
-        // 💡 CRITICAL FIX: Pastikan value dari hiddenUrl masuk dengan key 'wallpaper_url'
-        // Jika input element kamu belum punya atribut name="wallpaper_url"
+        // Paksa isi jika seandainya atribut name="wallpaper_url" di elemen hidden input terlewat
         if (!formData.has("wallpaper_url") && hiddenUrl) {
           formData.append("wallpaper_url", hiddenUrl.value);
         }
 
-        // Kirim data rice ke endpoint galeri via POST
+        // Kirim data rice ke endpoint backend pengolah database
         fetch(window.location.pathname, {
           method: "POST",
           body: formData,
         })
           .then(function (res) {
-            // Jika backend mengembalikan status ok (200-299)
-            if (res.ok) {
-              showToast("Rice setup berhasil dipublikasikan!", "success");
-              setTimeout(function () {
-                // Reload halaman agar item baru langsung muncul di feed galeri kiri
-                window.location.reload();
-              }, 1000);
-            } else {
-              return res.json().then(function (errData) {
-                throw new Error(errData.error || "Gagal menyimpan rice");
-              });
-            }
+            // Kita uraikan sebagai JSON, bukan teks HTML lagi
+            return res.json().then(function (jsonResult) {
+              if (res.ok && jsonResult.success) {
+                showToast("Rice setup berhasil dipublikasikan!", "success");
+                setTimeout(function () {
+                  window.location.reload(); // Reload aman setelah data dipastikan masuk DB
+                }, 1000);
+              } else {
+                throw new Error(
+                  jsonResult.error || "Gagal menyimpan data setup.",
+                );
+              }
+            });
           })
           .catch(function (err) {
-            console.error("Submission error:", err);
-            showToast("Gagal menyimpan data setup ricing.", "error");
+            console.error("Detail Error Pengiriman:", err);
+            showToast(
+              err.message || "Gagal menyimpan data setup ricing.",
+              "error",
+            );
+
+            // Kembalikan status tombol agar user bisa mengedit kembali jika ada kendala database
             if (submitBtn) {
               submitBtn.innerText = "Upload Setup";
               submitBtn.disabled = false;
