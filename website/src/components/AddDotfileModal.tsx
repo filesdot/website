@@ -147,8 +147,8 @@ export function AddDotfileModal({ isOpen, onClose, onSubmit }: AddDotfileModalPr
     try {
       await onSubmit({
         ...form,
-        wm_de: (form.wm_de || '').trim(),
-        distro: (form.distro || '').trim(),
+        wm_de: (form.wm_de || '').trim() as string,
+        distro: (form.distro || '').trim() as string,
         github_url: form.github_url?.trim() || undefined,
         screenshot_url: form.screenshot_url?.trim() || undefined,
         preview_video_url: form.preview_video_url?.trim() || undefined,
