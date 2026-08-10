@@ -21,7 +21,7 @@ export function PostsPage() {
     'Community Threads | Dotlib',
     'Lightweight posts, ricing updates, and technical Linux discussions.'
   );
-  const { user, token, isAuthenticated } = useAuthState();
+  const { user, isAuthenticated } = useAuthState();
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [view, setView] = useState<'discover' | 'trending'>('discover');
   const [isLoading, setIsLoading] = useState(true);
@@ -30,7 +30,7 @@ export function PostsPage() {
     async function loadPosts() {
       setIsLoading(true);
       try {
-        const data = await socialService.getPosts(token, view, user?.id);
+        const data = await socialService.getPosts( view, user?.id);
         setPosts(data);
       } catch (err) {
         console.error(err);
@@ -39,14 +39,14 @@ export function PostsPage() {
       }
     }
     loadPosts();
-  }, [token, view, user?.id]);
+  }, [view, user?.id]);
 
   const handleToggleLike = async (post: SocialPost) => {
     if (!user) {
       alert('Please sign in to like posts.');
       return;
     }
-    const isLiked = await socialService.toggleLike(user.id, 'post', post.id, token);
+    const isLiked = await socialService.toggleLike(user.id, 'post', post.id);
     setPosts(prev =>
       prev.map(p => {
         if (p.id !== post.id) return p;

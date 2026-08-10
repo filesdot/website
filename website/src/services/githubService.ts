@@ -1,23 +1,60 @@
 // src/services/githubService.ts
-import type { CachedGitHubUser } from '../types/social';
+import type { GitHubProfile, CachedGitHubUser } from '../types/social';
+import { sanitizeImageUrl, sanitizeExternalUrl } from '../lib/urlValidator';
 
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes TTL
-const CACHE_PREFIX = 'dotlib_gh_cache_';
+const CACHE_PREFIX = 'dotlib_gh_profile_';
 
-const inMemoryCache = new Map<string, { data: CachedGitHubUser; timestamp: number }>();
+const inMemoryCache = new Map<string, { data: GitHubProfile; timestamp: number }>();
+
+/**
+ * Raw GitHub API response shape (only fields we use).
+ */
+interface GitHubApiUser {
+  login: string;
+  id: number;
+  avatar_url: string;
+  html_url: string;
+  name: string | null;
+  company: string | null;
+  blog: string | null;
+  location: string | null;
+  email: string | null;
+  bio: string | null;
+  public_repos: number;
+  public_gists: number;
+  followers: number;
+  following: number;
+  created_at: string;
+  updated_at: string;
+}
 
 /**
  * Cache-First GitHub Profile Service
- * Implements:
- * Request -> Cache hit?
- *   ├── yes -> return cached GitHub profile
- *   └── no -> GitHub API -> cache result -> return
  *
- * Gracefully handles rate limits, offline status, API failures, and stale cache data.
+ * Architecture:
+ *   Request -> In-memory cache hit & fresh?
+ *     ├── yes -> return cached GitHub profile
+ *     └── no -> localStorage cache hit & fresh?
+ *         ├── yes -> return cached GitHub profile
+ *         └── no -> GitHub API
+ *             ├── 200 -> cache result -> return real profile
+ *             ├── 404 -> return null (user not found)
+ *             ├── 403/429 -> return stale cache if available, else null
+ *             └── network error -> return stale cache if available, else null
+ *
+ * NEVER generates fake GitHub profile data.
+ * NEVER uses Neon UUID as GitHub username.
  */
 export const githubService = {
-  async getGitHubUser(username: string): Promise<CachedGitHubUser> {
+  /**
+   * Fetch a GitHub user profile by username.
+   * Returns the real GitHub profile, or null if unavailable.
+   */
+  async getGitHubUser(username: string): Promise<GitHubProfile | null> {
     const cleanUsername = username.trim().toLowerCase();
+    if (!cleanUsername) return null;
+
     const now = Date.now();
 
     // 1. Check In-Memory Cache
@@ -31,7 +68,7 @@ export const githubService = {
       const storageKey = `${CACHE_PREFIX}${cleanUsername}`;
       const saved = localStorage.getItem(storageKey);
       if (saved) {
-        const parsed = JSON.parse(saved) as { data: CachedGitHubUser; timestamp: number };
+        const parsed = JSON.parse(saved) as { data: GitHubProfile; timestamp: number };
         if (parsed.data && now - parsed.timestamp < CACHE_TTL_MS) {
           inMemoryCache.set(cleanUsername, parsed);
           return parsed.data;
@@ -43,32 +80,46 @@ export const githubService = {
 
     // 3. Fetch from GitHub API
     try {
-      const response = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUsername)}`, {
-        headers: {
-          'Accept': 'application/vnd.github.v3+json',
-        },
-      });
+      const response = await fetch(
+        `https://api.github.com/users/${encodeURIComponent(cleanUsername)}`,
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+          },
+        }
+      );
 
-      if (!response.ok) {
-        // If rate limited (403/429) or not found, try returning stale cache
-        return githubService.getFallbackOrStale(cleanUsername);
+      if (response.status === 404) {
+        // User does not exist on GitHub
+        return null;
       }
 
-      const ghData = await response.json();
+      if (!response.ok) {
+        // 403 (rate limit), 429 (too many requests), or other error
+        // Try returning stale cache if available
+        return githubService.getStaleCache(cleanUsername);
+      }
 
-      const profile: CachedGitHubUser = {
-        user_id: `gh_${ghData.id || cleanUsername}`,
-        github_user_id: String(ghData.id || ''),
-        github_username: ghData.login || cleanUsername,
-        name: ghData.name || ghData.login || cleanUsername,
-        avatar_url: ghData.avatar_url || `https://github.com/${cleanUsername}.png`,
-        bio: ghData.bio || 'Linux dotfiles enthusiast & developer.',
-        profile_url: ghData.html_url || `https://github.com/${cleanUsername}`,
+      const ghData: GitHubApiUser = await response.json();
+
+      const profile: GitHubProfile = {
+        user_id: `gh_${ghData.id}`,
+        github_user_id: ghData.id,
+        github_username: ghData.login,
+        name: ghData.name || ghData.login,
+        avatar_url: sanitizeImageUrl(ghData.avatar_url) || `https://github.com/${ghData.login}.png`,
+        profile_url: sanitizeExternalUrl(ghData.html_url, `https://github.com/${ghData.login}`),
+        bio: ghData.bio || '',
+        company: ghData.company || null,
+        location: ghData.location || null,
+        blog: ghData.blog || null,
         public_repos: ghData.public_repos || 0,
+        public_gists: ghData.public_gists || 0,
         followers: ghData.followers || 0,
         following: ghData.following || 0,
-        created_at: ghData.created_at || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        created_at: ghData.created_at,
+        updated_at: ghData.updated_at,
+        cached_at: new Date().toISOString(),
       };
 
       // Store in cache
@@ -84,12 +135,16 @@ export const githubService = {
 
       return profile;
     } catch {
-      // Network error / API failure -> fallback to stale cache or graceful default
-      return githubService.getFallbackOrStale(cleanUsername);
+      // Network error / API failure -> try stale cache
+      return githubService.getStaleCache(cleanUsername);
     }
   },
 
-  getFallbackOrStale(username: string): CachedGitHubUser {
+  /**
+   * Return stale cache data if available, otherwise null.
+   * Used as fallback when GitHub API is unreachable or rate-limited.
+   */
+  getStaleCache(username: string): GitHubProfile | null {
     const cleanUsername = username.trim().toLowerCase();
 
     // 1. Try stale in-memory cache
@@ -103,7 +158,7 @@ export const githubService = {
       const storageKey = `${CACHE_PREFIX}${cleanUsername}`;
       const saved = localStorage.getItem(storageKey);
       if (saved) {
-        const parsed = JSON.parse(saved) as { data: CachedGitHubUser; timestamp: number };
+        const parsed = JSON.parse(saved) as { data: GitHubProfile; timestamp: number };
         if (parsed?.data) {
           return parsed.data;
         }
@@ -112,19 +167,34 @@ export const githubService = {
       // Ignore localStorage errors
     }
 
-    // 3. Return a clean, safe synthetic profile so UI never breaks
-    return {
-      user_id: `gh_${cleanUsername}`,
-      github_username: cleanUsername,
-      name: cleanUsername,
-      avatar_url: `https://github.com/${cleanUsername}.png`,
-      bio: 'Linux developer & dotfiles creator.',
-      profile_url: `https://github.com/${cleanUsername}`,
-      public_repos: 12,
-      followers: 48,
-      following: 24,
-      created_at: '2025-01-01T00:00:00Z',
-      updated_at: new Date().toISOString(),
-    };
+    // 3. No cache available - return null (caller should handle "unavailable" state)
+    return null;
+  },
+
+  /**
+   * Clear all cached GitHub profiles (in-memory + localStorage).
+   */
+  clearCache(): void {
+    inMemoryCache.clear();
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(CACHE_PREFIX)) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach(key => localStorage.removeItem(key));
+    } catch {
+      // Ignore storage errors
+    }
+  },
+
+  /**
+   * Backward-compatible alias.
+   * @deprecated Use getGitHubUser instead.
+   */
+  async getFallbackOrStale(username: string): Promise<CachedGitHubUser | null> {
+    return githubService.getStaleCache(username);
   },
 };

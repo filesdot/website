@@ -69,6 +69,8 @@ export {
   faPenToSquare,
   faUserGear,
   faServer,
+  faBuilding,
+  faLocationDot,
 } from '@fortawesome/free-solid-svg-icons';
 
 export {

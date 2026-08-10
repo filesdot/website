@@ -39,7 +39,7 @@ export function DotfilesPage() {
     'Dotfiles Directory | Dotlib',
     'Explore Wayland and X11 configurations, window managers, and developer setups across Hyprland, Niri, Sway, Neovim, and Kitty.'
   );
-  const { token, user, isAuthenticated } = useAuthState();
+  const { user, isAuthenticated } = useAuthState();
   const userId = user?.id ?? null;
 
   const [dotfiles, setDotfiles] = useState<Dotfile[]>([]);
@@ -55,7 +55,7 @@ export function DotfilesPage() {
     async function loadData() {
       setIsLoadingData(true);
       try {
-        const data = await fetchDotfiles(token);
+        const data = await fetchDotfiles();
         setDotfiles(data);
       } catch (err) {
         console.error('Error loading dotfiles:', err);
@@ -64,11 +64,11 @@ export function DotfilesPage() {
       }
     }
     loadData();
-  }, [token]);
+  }, []);
 
   const handleCreateDotfile = async (input: CreateDotfileInput) => {
     if (!userId) return;
-    const newDf = await createDotfile(token, userId, input, {
+    const newDf = await createDotfile(userId, input, {
       username: user?.username || user?.name,
       name: user?.name,
       image: user?.image,
@@ -79,7 +79,7 @@ export function DotfilesPage() {
   const handleDeleteDotfile = async (id: string) => {
     if (!window.confirm('Delete this dotfile configuration?')) return;
     try {
-      await deleteDotfile(token, id);
+      await deleteDotfile(id);
       setDotfiles(prev => prev.filter(d => d.id !== id));
     } catch (err) {
       console.error(err);

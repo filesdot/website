@@ -26,7 +26,7 @@ export function TagsPage() {
     tag ? `#${tag} Linux Ecosystem | Dotlib` : 'Ecosystems & Tags | Dotlib',
     'Browse Linux technologies, window managers, terminals, and editor setups.'
   );
-  const { user, token } = useAuthState();
+  const { user } = useAuthState();
 
   const [tags, setTags] = useState<SocialTag[]>([]);
   const [dotfiles, setDotfiles] = useState<Dotfile[]>([]);
@@ -40,8 +40,8 @@ export function TagsPage() {
       try {
         const [allTags, allDf, allPosts] = await Promise.all([
           socialService.getTags(),
-          fetchDotfiles(token),
-          socialService.getPosts(token, 'discover', user?.id),
+          fetchDotfiles(),
+          socialService.getPosts( 'discover', user?.id),
         ]);
         setTags(allTags);
         setDotfiles(allDf);
@@ -53,7 +53,7 @@ export function TagsPage() {
       }
     }
     loadData();
-  }, [token, user?.id]);
+  }, [user?.id]);
 
   if (tag) {
     const cleanTag = tag.trim().toLowerCase();

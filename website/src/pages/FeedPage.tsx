@@ -21,7 +21,7 @@ export function FeedPage() {
     'Community Feed & Discussions | Dotlib',
     'Lightweight social threads, ricing updates, and Linux dotfiles discussions.'
   );
-  const { user, token, isAuthenticated } = useAuthState();
+  const { user, isAuthenticated } = useAuthState();
   const [view, setView] = useState<'discover' | 'following' | 'trending'>('discover');
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -35,7 +35,7 @@ export function FeedPage() {
     async function loadFeed() {
       setIsLoading(true);
       try {
-        const data = await socialService.getPosts(token, view, user?.id);
+        const data = await socialService.getPosts( view, user?.id);
         setPosts(data);
       } catch (err) {
         console.error('Feed load error:', err);
@@ -44,7 +44,7 @@ export function FeedPage() {
       }
     }
     loadFeed();
-  }, [token, view, user?.id]);
+  }, [view, user?.id]);
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +56,7 @@ export function FeedPage() {
         .split(',')
         .map(t => t.trim().toLowerCase())
         .filter(Boolean);
-      const created = await socialService.createPost(token, user, newContent, tagList);
+      const created = await socialService.createPost(user, newContent, tagList);
       setPosts(prev => [created, ...prev]);
       setNewContent('');
       setNewTags('');
@@ -72,7 +72,7 @@ export function FeedPage() {
       alert('Please sign in to like posts.');
       return;
     }
-    const isLiked = await socialService.toggleLike(user.id, 'post', post.id, token);
+    const isLiked = await socialService.toggleLike(user.id, 'post', post.id);
     setPosts(prev =>
       prev.map(p => {
         if (p.id !== post.id) return p;
@@ -93,8 +93,7 @@ export function FeedPage() {
     const isBookmarked = await socialService.toggleBookmark(
       user.id,
       'post',
-      post.id,
-      token
+      post.id
     );
     setPosts(prev =>
       prev.map(p => {

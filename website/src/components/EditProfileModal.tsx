@@ -18,7 +18,7 @@ interface EditProfileModalProps {
 }
 
 export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalProps) {
-  const { token } = useAuthState();
+  useAuthState();
   const [form, setForm] = useState({
     username: profile.username || '',
     bio: profile.bio || '',
@@ -31,13 +31,13 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
   const [isUsernameAvailable, setIsUsernameAvailable] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!token || form.username.length < 3) {
+    if (form.username.length < 3) {
       return;
     }
 
     const timer = setTimeout(async () => {
       try {
-        const isAvailable = await profileService.checkUsername(form.username, token);
+        const isAvailable = await profileService.checkUsername(form.username);
         setIsUsernameAvailable(isAvailable);
       } catch {
         setIsUsernameAvailable(null);
@@ -45,7 +45,7 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [form.username, token]);
+  }, [form.username]);
 
   const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextVal = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '');

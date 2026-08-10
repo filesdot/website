@@ -22,7 +22,7 @@ import type { SocialComment } from '../types/social';
 export function DotfileDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, token, isAuthenticated } = useAuthState();
+  const { user, isAuthenticated } = useAuthState();
 
   const [dotfile, setDotfile] = useState<Dotfile | null>(null);
   const [comments, setComments] = useState<SocialComment[]>([]);
@@ -43,8 +43,8 @@ export function DotfileDetailPage() {
       setIsLoading(true);
       try {
         const [foundDf, comms] = await Promise.all([
-          getDotfileById(id, token),
-          socialService.getComments('dotfile', id, token),
+          getDotfileById(id),
+          socialService.getComments('dotfile', id),
         ]);
         setDotfile(foundDf);
         setComments(comms);
@@ -55,7 +55,7 @@ export function DotfileDetailPage() {
       }
     }
     loadDetail();
-  }, [id, token]);
+  }, [id]);
 
   const handleCopyRepo = () => {
     const url = dotfile?.repository_url || dotfile?.github_url;
@@ -69,7 +69,7 @@ export function DotfileDetailPage() {
   const handleDelete = async () => {
     if (!dotfile || !window.confirm('Delete this configuration?')) return;
     try {
-      await deleteDotfile(token, dotfile.id);
+      await deleteDotfile(dotfile.id);
       navigate('/dotfiles');
     } catch (err) {
       console.error(err);
@@ -82,13 +82,12 @@ export function DotfileDetailPage() {
     setIsSubmitting(true);
     try {
       await socialService.addComment(
-        token,
         'dotfile',
         id,
         user,
         newCommentText
       );
-      const updated = await socialService.getComments('dotfile', id, token);
+      const updated = await socialService.getComments('dotfile', id);
       setComments(updated);
       setNewCommentText('');
     } catch (err) {

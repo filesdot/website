@@ -1,19 +1,52 @@
 // src/types/social.ts
 
-export interface CachedGitHubUser {
+/**
+ * GitHub profile as returned by the GitHub API.
+ * This is the real, authoritative GitHub profile data.
+ * All fields come directly from https://api.github.com/users/:login
+ */
+export interface GitHubProfile {
+  /** Neon Auth user ID (internal only, never displayed) */
   user_id: string;
-  github_user_id?: string;
-  github_username?: string;
-  name?: string;
-  avatar_url?: string;
-  bio?: string;
-  profile_url?: string;
-  public_repos?: number;
-  followers?: number;
-  following?: number;
+  /** GitHub user ID (numeric) */
+  github_user_id: number;
+  /** GitHub username/login (e.g. "flessan") */
+  github_username: string;
+  /** Display name from GitHub (e.g. "Thio Saputra") */
+  name: string;
+  /** GitHub avatar URL */
+  avatar_url: string;
+  /** GitHub profile URL (e.g. "https://github.com/flessan") */
+  profile_url: string;
+  /** GitHub bio */
+  bio: string | null;
+  /** Company from GitHub profile */
+  company: string | null;
+  /** Location from GitHub profile */
+  location: string | null;
+  /** Blog/website from GitHub profile */
+  blog: string | null;
+  /** Public repositories count */
+  public_repos: number;
+  /** Public gists count */
+  public_gists: number;
+  /** Followers count */
+  followers: number;
+  /** Following count */
+  following: number;
+  /** GitHub account creation date */
   created_at: string;
-  updated_at?: string;
+  /** Last update from GitHub */
+  updated_at: string;
+  /** When this record was cached locally */
+  cached_at: string;
 }
+
+/**
+ * CachedGitHubUser is now an alias for GitHubProfile.
+ * Kept for backward compatibility during migration.
+ */
+export type CachedGitHubUser = GitHubProfile;
 
 export interface SocialPost {
   id: string;

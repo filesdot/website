@@ -14,6 +14,7 @@ import {
   faCrown,
   faShield,
   faCheck,
+  faGithub,
 } from '../lib/faIcons';
 
 export function UserAvatar() {
@@ -81,6 +82,10 @@ export function UserAvatar() {
   };
   const roleBadge = getRoleBadge(user.role);
 
+  // Build profile URL using GitHub username if available
+  // Never use the Neon Auth UUID as the profile URL
+  const profileUrl = user.username ? `/users/${user.username}` : null;
+
   return (
     <div className="user-avatar" ref={menuRef}>
       <button
@@ -96,12 +101,17 @@ export function UserAvatar() {
             alt={user.name}
             className="user-avatar__img"
             onError={e => {
-              e.currentTarget.src = 'https://github.com/ghost.png';
+              e.currentTarget.style.display = 'none';
+              e.currentTarget.nextElementSibling?.removeAttribute('style');
             }}
           />
-        ) : (
-          <span className="user-avatar__initials">{initials}</span>
-        )}
+        ) : null}
+        <span
+          className="user-avatar__initials"
+          style={user.image ? { display: 'none' } : undefined}
+        >
+          {initials}
+        </span>
       </button>
 
       {menuOpen && (
@@ -114,12 +124,17 @@ export function UserAvatar() {
                   alt={user.name}
                   className="user-avatar__menu-img"
                   onError={e => {
-                    e.currentTarget.src = 'https://github.com/ghost.png';
+                    e.currentTarget.style.display = 'none';
+                    e.currentTarget.nextElementSibling?.removeAttribute('style');
                   }}
                 />
-              ) : (
-                <span className="user-avatar__menu-initials">{initials}</span>
-              )}
+              ) : null}
+              <span
+                className="user-avatar__menu-initials"
+                style={user.image ? { display: 'none' } : undefined}
+              >
+                {initials}
+              </span>
               <div className="user-avatar__menu-text">
                 <div className="user-avatar__menu-name-row">
                   <span className="user-avatar__menu-name">
@@ -135,8 +150,27 @@ export function UserAvatar() {
                     </span>
                   )}
                 </div>
-                {user.email && (
+                {user.username && (
+                  <span
+                    className="user-avatar__menu-email"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                  >
+                    <Icon icon={faGithub} size="xs" /> @{user.username}
+                  </span>
+                )}
+                {user.email && !user.username && (
                   <span className="user-avatar__menu-email">{user.email}</span>
+                )}
+                {!user.githubIdentityAvailable && (
+                  <span
+                    style={{
+                      fontSize: '0.7rem',
+                      color: 'var(--accent-orange)',
+                      marginTop: '2px',
+                    }}
+                  >
+                    GitHub identity unavailable
+                  </span>
                 )}
               </div>
             </div>
@@ -159,17 +193,30 @@ export function UserAvatar() {
           <div className="user-avatar__menu-divider" />
 
           <div className="user-avatar__menu-nav">
-            <Link
-              to={`/users/${user.username || user.id}`}
-              className="user-avatar__menu-item"
-              onClick={() => setMenuOpen(false)}
-              role="menuitem"
-            >
-              <span className="item-icon">
-                <Icon icon={faUser} />
+            {profileUrl ? (
+              <Link
+                to={profileUrl}
+                className="user-avatar__menu-item"
+                onClick={() => setMenuOpen(false)}
+                role="menuitem"
+              >
+                <span className="item-icon">
+                  <Icon icon={faUser} />
+                </span>
+                My Profile
+              </Link>
+            ) : (
+              <span
+                className="user-avatar__menu-item"
+                style={{ opacity: 0.5, cursor: 'not-allowed' }}
+                role="menuitem"
+              >
+                <span className="item-icon">
+                  <Icon icon={faUser} />
+                </span>
+                My Profile (sign in with GitHub)
               </span>
-              My Profile
-            </Link>
+            )}
             <Link
               to="/bookmarks"
               className="user-avatar__menu-item"

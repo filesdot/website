@@ -12,7 +12,7 @@ import type { SocialPost, SocialComment } from '../types/social';
 export function PostDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, token, isAuthenticated } = useAuthState();
+  const { user, isAuthenticated } = useAuthState();
 
   const [post, setPost] = useState<SocialPost | null>(null);
   const [comments, setComments] = useState<SocialComment[]>([]);
@@ -32,8 +32,8 @@ export function PostDetailPage() {
       setIsLoading(true);
       try {
         const [foundPost, comms] = await Promise.all([
-          socialService.getPostById(id, token, user?.id),
-          socialService.getComments('post', id, token),
+          socialService.getPostById(id, user?.id),
+          socialService.getComments('post', id),
         ]);
         setPost(foundPost);
         setComments(comms);
@@ -44,7 +44,7 @@ export function PostDetailPage() {
       }
     }
     loadPostAndComments();
-  }, [id, token, user?.id]);
+  }, [id, user?.id]);
 
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,14 +52,13 @@ export function PostDetailPage() {
     setIsSubmitting(true);
     try {
       await socialService.addComment(
-        token,
         'post',
         id,
         user,
         newCommentText,
         replyToId || undefined
       );
-      const updatedComments = await socialService.getComments('post', id, token);
+      const updatedComments = await socialService.getComments('post', id);
       setComments(updatedComments);
       setNewCommentText('');
       setReplyToId(null);

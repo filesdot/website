@@ -222,7 +222,34 @@ CREATE INDEX IF NOT EXISTS idx_tags_name ON tags (name);
 CREATE INDEX IF NOT EXISTS idx_tags_usage ON tags (usage_count DESC);
 
 -- ==============================================================================
--- 9. ROW LEVEL SECURITY (RLS) POLICIES
+-- 9. POSTGRESQL PRIVILEGES FOR NEON DATA API ROLES
+-- PostgREST requires both PostgreSQL privileges AND RLS policies.
+-- The Neon Data API uses 'anon' for unauthenticated requests and
+-- 'authenticated' for authenticated requests.
+-- ==============================================================================
+
+-- Grant usage on schema to both roles
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
+-- Grant SELECT on all tables for public reads
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+
+-- Grant INSERT, UPDATE, DELETE for authenticated users on specific tables
+-- (RLS policies will further restrict these to ownership)
+GRANT INSERT, UPDATE, DELETE ON users TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON dotfiles TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON posts TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON comments TO authenticated;
+GRANT INSERT, DELETE ON likes TO authenticated;
+GRANT INSERT, DELETE ON bookmarks TO authenticated;
+GRANT INSERT, DELETE ON follows TO authenticated;
+GRANT INSERT, UPDATE ON tags TO authenticated;
+
+-- Grant usage on sequences (needed for UUID generation)
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
+
+-- ==============================================================================
+-- 10. ROW LEVEL SECURITY (RLS) POLICIES
 -- Enforce database-level ownership. Never trust client-side user IDs alone.
 -- ==============================================================================
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;

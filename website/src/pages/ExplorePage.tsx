@@ -36,7 +36,7 @@ export function ExplorePage() {
     'Explore Linux Dotfiles & Setups | Dotlib',
     'Discover modular Linux configurations, desktop setups, and community discussions across Hyprland, Niri, Sway, Waybar, Neovim, and Wayland.'
   );
-  const { user, token } = useAuthState();
+  const { user } = useAuthState();
   const [activeTab, setActiveTab] = useState<'dotfiles' | 'posts' | 'tags'>('dotfiles');
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -51,8 +51,8 @@ export function ExplorePage() {
       setIsLoading(true);
       try {
         const [allDf, allPosts, allTags] = await Promise.all([
-          fetchDotfiles(token),
-          socialService.getPosts(token, 'discover', user?.id),
+          fetchDotfiles(),
+          socialService.getPosts( 'discover', user?.id),
           socialService.getTags(),
         ]);
         setDotfiles(allDf);
@@ -65,7 +65,7 @@ export function ExplorePage() {
       }
     }
     loadExploreData();
-  }, [token, user?.id]);
+  }, [user?.id]);
 
   // Filtered lists
   const filteredDotfiles = dotfiles.filter(df => {

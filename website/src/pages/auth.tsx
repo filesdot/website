@@ -23,6 +23,10 @@ export function Auth() {
     }
   };
 
+  // Build profile URL using GitHub username if available
+  // Never use Neon Auth UUID as the profile URL
+  const profileUrl = user?.username ? `/users/${user.username}` : null;
+
   return (
     <Layout hideFooter>
       <div className="auth-page">
@@ -39,7 +43,15 @@ export function Auth() {
                   Already Signed In
                 </h2>
                 <p style={{ color: 'var(--fg-secondary)', fontSize: '0.95rem', maxWidth: '320px' }}>
-                  You are currently authenticated as <strong>@{user.username || user.name}</strong>.
+                  You are currently authenticated as{' '}
+                  <strong>
+                    @{user.username || user.name}
+                  </strong>
+                  {!user.githubIdentityAvailable && (
+                    <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--accent-orange)', marginTop: '0.25rem' }}>
+                      GitHub identity unavailable
+                    </span>
+                  )}
                 </p>
                 <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', width: '100%' }}>
                   <Link
@@ -49,13 +61,22 @@ export function Auth() {
                   >
                     Explore Dotlib <Icon icon={faArrowRight} size="xs" />
                   </Link>
-                  <Link
-                    to={`/users/${user.username || 'anonymous'}`}
-                    className="dotlib-btn dotlib-btn--secondary"
-                    style={{ flex: 1, justifyContent: 'center' }}
-                  >
-                    My Profile
-                  </Link>
+                  {profileUrl ? (
+                    <Link
+                      to={profileUrl}
+                      className="dotlib-btn dotlib-btn--secondary"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                    >
+                      My Profile
+                    </Link>
+                  ) : (
+                    <span
+                      className="dotlib-btn dotlib-btn--secondary"
+                      style={{ flex: 1, justifyContent: 'center', opacity: 0.5 }}
+                    >
+                      My Profile (GitHub required)
+                    </span>
+                  )}
                 </div>
               </>
             ) : (

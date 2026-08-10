@@ -10,7 +10,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { bookmarkService } from '../services/bookmarkService';
 
 export function Gallery() {
-  const { token, user, isLoading: authLoading } = useAuthState();
+  const { user, isLoading: authLoading } = useAuthState();
   const userId = user?.id ?? null;
 
   const [dotfiles, setDotfiles] = useState<Dotfile[]>([]);
@@ -50,45 +50,43 @@ export function Gallery() {
   }, []);
 
   // -------------------------------------------------------
-  // Data Fetching (Unchanged)
+  // Data Fetching
   // -------------------------------------------------------
   const loadDotfiles = useCallback(async () => {
-    if (!token) return;
     setIsLoadingData(true);
     setError(null);
     try {
-      const data = await fetchDotfiles(token);
+      const data = await fetchDotfiles();
       setDotfiles(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'FETCH_FAILED');
     } finally {
       setIsLoadingData(false);
     }
-  }, [token]);
+  }, []);
 
   const loadBookmarks = useCallback(async () => {
-    if (!userId || !token) return;
+    if (!userId) return;
     try {
-      const bookmarks = await bookmarkService.getMyBookmarks(userId, token);
+      const bookmarks = await bookmarkService.getMyBookmarks(userId);
       const ids = new Set<string>(bookmarks.map((b: { id: string }) => b.id));
       setBookmarkedIds(ids);
     } catch (err) {
       console.error("Failed to load bookmarks:", err);
     }
-  }, [userId, token]);
+  }, [userId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (token) {
-        loadDotfiles();
+      loadDotfiles();
+      if (userId) {
         loadBookmarks();
       } else {
-        setIsLoadingData(false);
         setBookmarkedIds(new Set());
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [token, loadDotfiles, loadBookmarks]);
+  }, [loadDotfiles, loadBookmarks, userId]);
 
   // -------------------------------------------------------
   // 🛠️ NEW: Filtering & Sorting Logic (Runs in memory, extremely fast)
@@ -129,16 +127,15 @@ export function Gallery() {
   // Handlers (Unchanged)
   // -------------------------------------------------------
   async function handleCreate(input: CreateDotfileInput) {
-    if (!token || !userId) throw new Error('NOT_AUTHENTICATED');
-    await createDotfile(token, userId, input);
+    if (!userId) throw new Error('NOT_AUTHENTICATED');
+    await createDotfile(userId, input);
     await loadDotfiles();
   }
 
   async function handleDelete(id: string) {
-    if (!token) return;
     if (!confirm('DELETE this dotfile entry?')) return;
     try {
-      await deleteDotfile(token, id);
+      await deleteDotfile(id);
       setDotfiles(prev => prev.filter(d => d.id !== id));
       setBookmarkedIds(prev => {
         const newSet = new Set(prev);
