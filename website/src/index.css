@@ -1954,3 +1954,58 @@ a:hover {
     font-size: 0.85rem;
   }
 }
+
+/* ---- Audit Hardening: Accessibility, Overflow Protection & Reduced Motion ---- */
+
+/* 1. Long Text Word-Wrap & Overflow Protection */
+.dotlib-post-content,
+.df-card__desc,
+.df-card__title,
+.dotlib-profile-bio,
+.dotlib-profile-name,
+.df-card__titlebar-text,
+.dotlib-detail-title {
+  overflow-wrap: break-word;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+/* 2. Accessible Focus Visibility */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* 3. Prefer Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 4. Small Mobile (< 480px) Layout Refinements */
+@media (max-width: 480px) {
+  .dotlib-hero__title {
+    font-size: 2.1rem;
+  }
+  .dotlib-profile-header {
+    padding: 1.25rem;
+  }
+  .dotlib-profile-avatar {
+    width: 72px;
+    height: 72px;
+  }
+  .df-card__actions-row {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}

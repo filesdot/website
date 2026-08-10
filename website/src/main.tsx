@@ -7,10 +7,12 @@ import { authClient } from './lib/auth';
 import '@neondatabase/neon-js/ui/css';
 import './index.css';
 
+type AuthUIClient = Parameters<typeof NeonAuthUIProvider>[0]['authClient'];
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <NeonAuthUIProvider authClient={authClient}>
+      <NeonAuthUIProvider authClient={authClient as unknown as AuthUIClient}>
         <App />
       </NeonAuthUIProvider>
     </BrowserRouter>
