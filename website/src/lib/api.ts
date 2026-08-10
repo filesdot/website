@@ -1,6 +1,7 @@
 // src/lib/api.ts
 import type { Dotfile, CreateDotfileInput } from '../types/dotfile';
 import { INITIAL_DOTFILES } from '../services/mockData';
+import { getAuthToken, isValidJwt } from './auth';
 
 const BASE_URL = import.meta.env.VITE_NEON_DATA_API_URL as string | undefined;
 const STORAGE_KEY_DOTFILES = 'dotlib_dotfiles_v1';
@@ -50,29 +51,61 @@ function saveDotfilesToStorage(list: Dotfile[]): void {
   }
 }
 
-// Helper to resolve auth token securely (never fall back to a static API key)
-function resolveToken(sessionToken: string | null): string {
-  return sessionToken || '';
+/**
+ * Resolve the authentication token for API requests.
+ *
+ * For authenticated requests: returns the Neon Auth JWT.
+ * For anonymous requests: returns the anonymous JWT (if allowAnonymous is true).
+ * Returns null if no token is available.
+ *
+ * The token is validated to be a proper JWT before being used.
+ */
+async function resolveAuthToken(requireAuth: boolean): Promise<string | null> {
+  try {
+    const token = await getAuthToken();
+    if (token && isValidJwt(token)) {
+      return token;
+    }
+    if (requireAuth) {
+      console.warn('[API] No valid JWT available for authenticated request');
+    }
+    return null;
+  } catch (err) {
+    console.warn('[API] Failed to resolve auth token:', err);
+    return null;
+  }
 }
 
-// Generic fetch wrapper for Neon PostgREST API
+/**
+ * Generic fetch wrapper for Neon PostgREST API.
+ *
+ * @param path - API endpoint path
+ * @param requireAuth - Whether this request requires authentication
+ * @param options - Additional fetch options
+ */
 async function apiRequest<T>(
   path: string,
-  sessionToken: string | null,
+  requireAuth: boolean,
   options: RequestInit = {}
 ): Promise<T> {
   if (!BASE_URL) {
     throw new Error('NEON_API_NOT_CONFIGURED');
   }
 
-  const token = resolveToken(sessionToken);
+  // Resolve auth token (may be null for anonymous requests)
+  const token = await resolveAuthToken(requireAuth);
 
+  // Build headers - only include Authorization if we have a valid JWT
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'Prefer': 'return=representation',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     ...(options.headers as Record<string, string>),
   };
+
+  // Only add Authorization header if we have a valid JWT
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
 
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
@@ -97,14 +130,15 @@ async function apiRequest<T>(
 }
 
 // -------------------------------------------------------
-// READ - Get all dotfiles (Neon API with safe fallback)
+// READ - Get all dotfiles (public read, anonymous allowed)
 // -------------------------------------------------------
-export async function fetchDotfiles(sessionToken: string | null): Promise<Dotfile[]> {
+export async function fetchDotfiles(): Promise<Dotfile[]> {
   try {
     if (BASE_URL) {
+      // Public read - no auth required, but anonymous token will be sent if available
       const data = await apiRequest<Dotfile[]>(
         '/dotfiles?select=*&order=created_at.desc',
-        sessionToken
+        false // requireAuth = false (public read)
       );
       if (Array.isArray(data)) {
         saveDotfilesToStorage(data);
@@ -122,21 +156,17 @@ export async function fetchDotfiles(sessionToken: string | null): Promise<Dotfil
 }
 
 // -------------------------------------------------------
-// READ ONE - Get single dotfile by id or slug
+// READ ONE - Get single dotfile by id or slug (public read)
 // -------------------------------------------------------
-export async function getDotfileById(
-  idOrSlug: string,
-  sessionToken: string | null
-): Promise<Dotfile | null> {
-  const all = await fetchDotfiles(sessionToken);
+export async function getDotfileById(idOrSlug: string): Promise<Dotfile | null> {
+  const all = await fetchDotfiles();
   return all.find(d => d.id === idOrSlug) || null;
 }
 
 // -------------------------------------------------------
-// CREATE - Add new dotfile (requires auth token)
+// CREATE - Add new dotfile (requires authentication)
 // -------------------------------------------------------
 export async function createDotfile(
-  sessionToken: string | null,
   userId: string,
   input: CreateDotfileInput,
   authorMeta?: { username?: string; name?: string; image?: string }
@@ -180,8 +210,9 @@ export async function createDotfile(
   };
 
   try {
-    if (BASE_URL && sessionToken) {
-      const res = await apiRequest<Dotfile | Dotfile[]>('/dotfiles', sessionToken, {
+    if (BASE_URL) {
+      // Authenticated request - requires valid JWT
+      const res = await apiRequest<Dotfile | Dotfile[]>('/dotfiles', true, {
         method: 'POST',
         body: JSON.stringify(newDotfile),
       });
@@ -205,15 +236,64 @@ export async function createDotfile(
 }
 
 // -------------------------------------------------------
+// UPDATE - Update dotfile (requires ownership)
+// -------------------------------------------------------
+export async function updateDotfile(
+  id: string,
+  updates: Partial<Dotfile>
+): Promise<Dotfile> {
+  if (!BASE_URL) {
+    throw new Error('NEON_API_NOT_CONFIGURED');
+  }
+
+  try {
+    // Authenticated request - requires valid JWT
+    const res = await apiRequest<Dotfile | Dotfile[]>(
+      `/dotfiles?id=eq.${id}`,
+      true,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ ...updates, updated_at: new Date().toISOString() }),
+      }
+    );
+    const updated = Array.isArray(res) ? res[0] : res;
+    if (updated) {
+      const all = loadDotfilesFromStorage(true);
+      const idx = all.findIndex(d => d.id === id);
+      if (idx !== -1) {
+        all[idx] = updated;
+      } else {
+        all.unshift(updated);
+      }
+      saveDotfilesToStorage(all);
+      return updated;
+    }
+    throw new Error('Update returned no data');
+  } catch (err) {
+    console.warn('[Dotlib API] Failed to update dotfile in Neon:', err);
+    if (import.meta.env.PROD && BASE_URL) {
+      throw err;
+    }
+    // Fallback for dev mode
+    const all = loadDotfilesFromStorage(true);
+    const idx = all.findIndex(d => d.id === id);
+    if (idx !== -1) {
+      all[idx] = { ...all[idx], ...updates, updated_at: new Date().toISOString() };
+      saveDotfilesToStorage(all);
+      return all[idx];
+    }
+    throw err;
+  }
+}
+
+// -------------------------------------------------------
 // DELETE - Remove dotfile (requires ownership)
 // -------------------------------------------------------
-export async function deleteDotfile(
-  sessionToken: string | null,
-  id: string
-): Promise<void> {
+export async function deleteDotfile(id: string): Promise<void> {
   try {
-    if (BASE_URL && sessionToken) {
-      await apiRequest<void>(`/dotfiles?id=eq.${id}`, sessionToken, {
+    if (BASE_URL) {
+      // Authenticated request - requires valid JWT
+      await apiRequest<void>(`/dotfiles?id=eq.${id}`, true, {
         method: 'DELETE',
       });
     }

@@ -46,7 +46,7 @@ export function Home() {
     'Dotlib - Discover, Share & Discuss Linux Dotfiles',
     'Dotlib is a public community platform for discovering, sharing, and discussing Linux dotfiles and desktop configurations across Hyprland, Niri, Sway, Neovim, and Wayland.'
   );
-  const { user, token } = useAuthState();
+  const { user } = useAuthState();
   const [trendingDotfiles, setTrendingDotfiles] = useState<Dotfile[]>([]);
   const [recentPosts, setRecentPosts] = useState<SocialPost[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
@@ -56,8 +56,8 @@ export function Home() {
       setIsLoadingData(true);
       try {
         const [allDotfiles, posts] = await Promise.all([
-          fetchDotfiles(token),
-          socialService.getPosts(token, 'discover', user?.id),
+          fetchDotfiles(),
+          socialService.getPosts( 'discover', user?.id),
         ]);
         setTrendingDotfiles(allDotfiles.slice(0, 3));
         setRecentPosts(posts.slice(0, 3));
@@ -68,12 +68,12 @@ export function Home() {
       }
     }
     loadHomeContent();
-  }, [token, user?.id]);
+  }, [user?.id]);
 
   const handleDeleteDotfile = async (id: string) => {
     if (!window.confirm('Are you sure you want to delete this dotfile?')) return;
     try {
-      await deleteDotfile(token, id);
+      await deleteDotfile(id);
       setTrendingDotfiles(prev => prev.filter(d => d.id !== id));
     } catch (err) {
       console.error(err);

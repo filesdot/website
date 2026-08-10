@@ -4,6 +4,7 @@ import { Layout } from '../components/Layout';
 import { useAuthState } from '../hooks/useAuthState';
 import { useTheme } from '../hooks/useTheme';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { githubService } from '../services/githubService';
 import { Icon } from '../components/Icon';
 import {
   faMoon,
@@ -13,6 +14,7 @@ import {
   faTrash,
   faUserGear,
   faServer,
+  faGithub,
 } from '../lib/faIcons';
 
 export function SettingsPage() {
@@ -26,11 +28,8 @@ export function SettingsPage() {
 
   const handleClearCache = () => {
     try {
-      Object.keys(localStorage).forEach(key => {
-        if (key.startsWith('dotlib_gh_cache_')) {
-          localStorage.removeItem(key);
-        }
-      });
+      // Clear via the service (handles both in-memory and localStorage)
+      githubService.clearCache();
       setCacheCleared(true);
       setTimeout(() => setCacheCleared(false), 3000);
     } catch {
@@ -97,10 +96,34 @@ export function SettingsPage() {
                 />
                 <div>
                   <span style={{ fontWeight: 700, fontSize: '1rem', display: 'block' }}>
-                    {user.name || user.email}
+                    {user.name || 'Anonymous'}
                   </span>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--fg-muted)' }}>
-                    ID: {user.id} • Verified GitHub User
+                  {user.username && (
+                    <span
+                      style={{
+                        fontSize: '0.85rem',
+                        color: 'var(--fg-secondary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      <Icon icon={faGithub} size="xs" /> @{user.username}
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      fontSize: '0.75rem',
+                      color: user.githubIdentityAvailable
+                        ? 'var(--fg-muted)'
+                        : 'var(--accent-orange)',
+                      display: 'block',
+                      marginTop: '2px',
+                    }}
+                  >
+                    {user.githubIdentityAvailable
+                      ? 'GitHub identity verified'
+                      : 'GitHub identity unavailable'}
                   </span>
                 </div>
               </div>
@@ -131,7 +154,8 @@ export function SettingsPage() {
             GitHub Profile Cache & Storage
           </h2>
           <p style={{ color: 'var(--fg-secondary)', fontSize: '0.9rem', marginBottom: '1rem' }}>
-            Dotlib caches GitHub profile information to ensure fast page loads and protection against rate limits.
+            Dotlib caches real GitHub profile information to ensure fast page loads and protection against rate limits.
+            Cache TTL: 30 minutes.
           </p>
           <button onClick={handleClearCache} className="dotlib-btn dotlib-btn--secondary">
             {cacheCleared ? (
@@ -156,8 +180,9 @@ export function SettingsPage() {
           </h2>
           <p style={{ color: 'var(--fg-secondary)', fontSize: '0.85rem', lineHeight: '1.6' }}>
             • <strong>Identity Source:</strong> GitHub OAuth (Neon Auth)<br />
-            • <strong>Source of Truth:</strong> Neon PostgreSQL<br />
-            • <strong>Acceleration Layer:</strong> Cloudflare Edge + Client Caching<br />
+            • <strong>Source of Truth:</strong> Neon PostgreSQL (Dotlib data)<br />
+            • <strong>GitHub Profile Authority:</strong> GitHub API (real-time)<br />
+            • <strong>Acceleration Layer:</strong> Client-side Cache (30 min TTL)<br />
             • <strong>Deployment:</strong> Cloudflare Pages Serverless SPA
           </p>
         </div>

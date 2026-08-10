@@ -1,17 +1,19 @@
+// src/services/commentsService.ts
 import { postgrestFetch } from './neonClient';
 
 export const commentsService = {
-  async getCommentsByUser(userId: string, token: string | null) {
-    // Fetch comments and join the dotfile title info
+  async getCommentsByUser(userId: string) {
+    // Authenticated request - requires valid JWT
     const data = await postgrestFetch(
-      `/comments?user_id=eq.${userId}&select=*,dotfiles(id,wm_de,distro)`, 
-      token
+      `/comments?user_id=eq.${userId}&select=*,dotfiles(id,wm_de,distro)`,
+      true
     );
     return data;
   },
   
-  async addComment(dotfileId: string, userId: string, content: string, token: string | null) {
-    const data = await postgrestFetch('/comments', token, {
+  async addComment(dotfileId: string, userId: string, content: string) {
+    // Authenticated request - requires valid JWT
+    const data = await postgrestFetch('/comments', true, {
       method: 'POST',
       body: JSON.stringify({ dotfile_id: dotfileId, user_id: userId, content })
     });

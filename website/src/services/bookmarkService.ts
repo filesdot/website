@@ -7,11 +7,11 @@ export interface BookmarkedDotfile extends Dotfile {
 }
 
 export const bookmarkService = {
-  async getMyBookmarks(userId: string, token: string | null): Promise<BookmarkedDotfile[]> {
-    // Fetch bookmarks and join the dotfile data automatically!
+  async getMyBookmarks(userId: string): Promise<BookmarkedDotfile[]> {
+    // Authenticated request - requires valid JWT
     const data = await postgrestFetch(
-      `/bookmarks?user_id=eq.${userId}&select=dotfile_id,created_at,dotfiles(*)`, 
-      token
+      `/bookmarks?user_id=eq.${userId}&select=created_at,dotfiles(*)`,
+      true
     );
     // Flatten the response so it matches the DotfileCard props
     return data.map((b: { created_at: string; dotfiles: Dotfile }) => ({
@@ -20,14 +20,16 @@ export const bookmarkService = {
     }));
   },
 
-  async toggleBookmark(dotfileId: string, userId: string, isCurrentlyBookmarked: boolean, token: string | null) {
+  async toggleBookmark(dotfileId: string, userId: string, isCurrentlyBookmarked: boolean) {
     if (isCurrentlyBookmarked) {
-      await postgrestFetch(`/bookmarks?user_id=eq.${userId}&dotfile_id=eq.${dotfileId}`, token, {
+      // Authenticated request - requires valid JWT
+      await postgrestFetch(`/bookmarks?user_id=eq.${userId}&dotfile_id=eq.${dotfileId}`, true, {
         method: 'DELETE'
       });
       return false;
     } else {
-      await postgrestFetch('/bookmarks', token, {
+      // Authenticated request - requires valid JWT
+      await postgrestFetch('/bookmarks', true, {
         method: 'POST',
         body: JSON.stringify({ user_id: userId, dotfile_id: dotfileId })
       });

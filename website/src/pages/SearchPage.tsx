@@ -25,7 +25,7 @@ export function SearchPage() {
     queryParam ? `Search: "${queryParam}" | Dotlib` : 'Search Dotlib | Dotlib',
     'Search across Linux dotfiles, community threads, creators, and technology ecosystems.'
   );
-  const { token, user } = useAuthState();
+  const { user } = useAuthState();
 
   const [inputVal, setInputVal] = useState(queryParam);
   const [activeTab, setActiveTab] = useState<'all' | 'dotfiles' | 'posts' | 'tags'>('all');
@@ -39,8 +39,8 @@ export function SearchPage() {
     async function doSearch() {
       setIsLoading(true);
       try {
-        const allDf = await fetchDotfiles(token);
-        const results = await socialService.searchAll(queryParam, token, allDf);
+        const allDf = await fetchDotfiles();
+        const results = await socialService.searchAll(queryParam, allDf);
         setDotfiles(results.dotfiles);
         setPosts(results.posts);
         setTags(results.tags);
@@ -51,7 +51,7 @@ export function SearchPage() {
       }
     }
     doSearch();
-  }, [queryParam, token]);
+  }, [queryParam]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

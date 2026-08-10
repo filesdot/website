@@ -76,13 +76,13 @@ export const socialService = {
   // POSTS (THREADS / DISCUSSIONS)
   // -------------------------------------------------------------------------
   async getPosts(
-    token: string | null,
     view: 'discover' | 'following' | 'trending' = 'discover',
     userId?: string
   ): Promise<SocialPost[]> {
     try {
       if (import.meta.env.VITE_NEON_DATA_API_URL) {
-        const data = await postgrestFetch('/posts?select=*&order=created_at.desc', token);
+        // Public read - no auth required
+        const data = await postgrestFetch('/posts?select=*&order=created_at.desc', false);
         if (Array.isArray(data)) {
           saveListToStorage(STORAGE_KEY_POSTS, data);
           let apiPosts = data;
@@ -173,13 +173,12 @@ export const socialService = {
     return posts;
   },
 
-  async getPostById(id: string, token: string | null, userId?: string): Promise<SocialPost | null> {
-    const posts = await this.getPosts(token, 'discover', userId);
+  async getPostById(id: string, userId?: string): Promise<SocialPost | null> {
+    const posts = await this.getPosts('discover', userId);
     return posts.find(p => p.id === id) || null;
   },
 
   async createPost(
-    token: string | null,
     user: { id: string; name?: string; username?: string; image?: string },
     content: string,
     tags: string[] = []
@@ -203,8 +202,9 @@ export const socialService = {
     };
 
     try {
-      if (token && import.meta.env.VITE_NEON_DATA_API_URL) {
-        const res = await postgrestFetch('/posts', token, {
+      if (import.meta.env.VITE_NEON_DATA_API_URL) {
+        // Authenticated request - requires valid JWT
+        const res = await postgrestFetch('/posts', true, {
           method: 'POST',
           body: JSON.stringify(newPost),
         });
@@ -233,14 +233,14 @@ export const socialService = {
   // -------------------------------------------------------------------------
   async getComments(
     targetType: 'dotfile' | 'post',
-    targetId: string,
-    token: string | null
+    targetId: string
   ): Promise<SocialComment[]> {
     try {
       if (import.meta.env.VITE_NEON_DATA_API_URL) {
+        // Public read - no auth required
         const data = await postgrestFetch(
           `/comments?target_type=eq.${targetType}&target_id=eq.${targetId}&order=created_at.asc`,
-          token
+          false
         );
         if (Array.isArray(data)) {
           return data;
@@ -278,7 +278,6 @@ export const socialService = {
   },
 
   async addComment(
-    token: string | null,
     targetType: 'dotfile' | 'post',
     targetId: string,
     user: { id: string; name?: string; username?: string; image?: string },
@@ -303,8 +302,9 @@ export const socialService = {
     };
 
     try {
-      if (token && import.meta.env.VITE_NEON_DATA_API_URL) {
-        const res = await postgrestFetch('/comments', token, {
+      if (import.meta.env.VITE_NEON_DATA_API_URL) {
+        // Authenticated request - requires valid JWT
+        const res = await postgrestFetch('/comments', true, {
           method: 'POST',
           body: JSON.stringify(newComment),
         });
@@ -362,29 +362,29 @@ export const socialService = {
   async toggleLike(
     userId: string,
     targetType: 'dotfile' | 'post',
-    targetId: string,
-    token: string | null
+    targetId: string
   ): Promise<boolean> {
     if (!userId) {
       throw new Error('User must be authenticated to like content.');
     }
 
     try {
-      if (token && import.meta.env.VITE_NEON_DATA_API_URL) {
+      if (import.meta.env.VITE_NEON_DATA_API_URL) {
+        // Authenticated request - requires valid JWT
         const check = await postgrestFetch(
           `/likes?target_type=eq.${targetType}&target_id=eq.${targetId}&user_id=eq.${userId}`,
-          token
+          true
         );
         const exists = Array.isArray(check) && check.length > 0;
         if (exists) {
           await postgrestFetch(
             `/likes?target_type=eq.${targetType}&target_id=eq.${targetId}&user_id=eq.${userId}`,
-            token,
+            true,
             { method: 'DELETE' }
           );
           return false;
         } else {
-          await postgrestFetch('/likes', token, {
+          await postgrestFetch('/likes', true, {
             method: 'POST',
             body: JSON.stringify({
               target_type: targetType,
@@ -458,29 +458,29 @@ export const socialService = {
   async toggleBookmark(
     userId: string,
     targetType: 'dotfile' | 'post',
-    targetId: string,
-    token: string | null
+    targetId: string
   ): Promise<boolean> {
     if (!userId) {
       throw new Error('User must be authenticated to bookmark content.');
     }
 
     try {
-      if (token && import.meta.env.VITE_NEON_DATA_API_URL) {
+      if (import.meta.env.VITE_NEON_DATA_API_URL) {
+        // Authenticated request - requires valid JWT
         const check = await postgrestFetch(
           `/bookmarks?target_type=eq.${targetType}&target_id=eq.${targetId}&user_id=eq.${userId}`,
-          token
+          true
         );
         const exists = Array.isArray(check) && check.length > 0;
         if (exists) {
           await postgrestFetch(
             `/bookmarks?target_type=eq.${targetType}&target_id=eq.${targetId}&user_id=eq.${userId}`,
-            token,
+            true,
             { method: 'DELETE' }
           );
           return false;
         } else {
-          await postgrestFetch('/bookmarks', token, {
+          await postgrestFetch('/bookmarks', true, {
             method: 'POST',
             body: JSON.stringify({
               target_type: targetType,
@@ -527,7 +527,7 @@ export const socialService = {
         INITIAL_POSTS,
         true
       );
-      const p = posts.find(item => item.id === targetId);
+      const p = posts.find(p => p.id === targetId);
       if (p) {
         p.bookmarks_count = Math.max(0, p.bookmarks_count + (isBookmarked ? -1 : 1));
         saveListToStorage(STORAGE_KEY_POSTS, posts);
@@ -593,7 +593,6 @@ export const socialService = {
   // -------------------------------------------------------------------------
   async searchAll(
     query: string,
-    token: string | null,
     dotfilesList: Dotfile[]
   ): Promise<{
     dotfiles: Dotfile[];
@@ -615,7 +614,7 @@ export const socialService = {
       return nameMatch || descMatch || wmMatch || distroMatch || tagMatch || authorMatch;
     });
 
-    const allPosts = await this.getPosts(token, 'discover');
+    const allPosts = await this.getPosts('discover');
     const matchedPosts = allPosts.filter(p => {
       const contentMatch = p.content.toLowerCase().includes(q);
       const tagMatch = (p.tags || []).some(t => t.toLowerCase().includes(q));

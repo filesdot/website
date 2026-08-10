@@ -19,68 +19,93 @@ import {
   faBookmark,
   faFolderOpen,
   faCircleInfo,
+  faBuilding,
+  faLocationDot,
+  faLink,
 } from '../lib/faIcons';
 import type { Dotfile } from '../types/dotfile';
-import type { SocialPost, CachedGitHubUser } from '../types/social';
+import type { SocialPost, GitHubProfile } from '../types/social';
 
 export function ProfilePage() {
   const { username } = useParams<{ username: string }>();
-  const { user, token } = useAuthState();
+  const { user } = useAuthState();
 
-  const [ghUser, setGhUser] = useState<CachedGitHubUser | null>(null);
+  const [ghUser, setGhUser] = useState<GitHubProfile | null>(null);
+  const [ghError, setGhError] = useState<'unavailable' | 'not_found' | null>(null);
   const [dotfiles, setDotfiles] = useState<Dotfile[]>([]);
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [activeTab, setActiveTab] = useState<'dotfiles' | 'posts' | 'bookmarks'>('dotfiles');
   const [isFollowing, setIsFollowing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const cleanUsername = username || user?.username || user?.name || 'flessan';
-  usePageTitle(
-    `${ghUser?.name || cleanUsername} (@${cleanUsername}) | Dotlib`,
-    ghUser?.bio || 'Linux developer & dotfiles creator.'
-  );
+  // The username from the URL is the GitHub username
+  const profileUsername = username || '';
+
+  // Determine if this is the authenticated user's own profile
   const isOwnProfile =
-    (user?.username && user.username.toLowerCase() === cleanUsername.toLowerCase()) ||
-    (user?.name && user.name.toLowerCase() === cleanUsername.toLowerCase());
+    !!user &&
+    !!profileUsername &&
+    user.githubIdentityAvailable &&
+    user.username?.toLowerCase() === profileUsername.toLowerCase();
+
+  usePageTitle(
+    ghUser
+      ? `${ghUser.name} (@${ghUser.github_username}) | Dotlib`
+      : profileUsername
+        ? `@${profileUsername} | Dotlib`
+        : 'Profile | Dotlib',
+    ghUser?.bio || 'Developer profile on Dotlib'
+  );
 
   useEffect(() => {
     async function loadProfile() {
       setIsLoading(true);
+      setGhError(null);
+      setGhUser(null);
+
       try {
+        // Fetch GitHub profile, dotfiles, and posts in parallel
         const [profile, allDf, allPosts] = await Promise.all([
-          githubService.getGitHubUser(cleanUsername),
-          fetchDotfiles(token),
-          socialService.getPosts(token, 'discover', user?.id),
+          profileUsername
+            ? githubService.getGitHubUser(profileUsername)
+            : Promise.resolve(null),
+          fetchDotfiles(),
+          socialService.getPosts('discover', user?.id),
         ]);
 
-        setGhUser(profile);
+        if (profile) {
+          setGhUser(profile);
+        } else if (profileUsername) {
+          // GitHub profile could not be fetched
+          setGhError('unavailable');
+        }
 
         // Filter dotfiles by this user
-        const userDf = allDf.filter(
-          df =>
-            (df.author_username &&
-              df.author_username.toLowerCase() === cleanUsername.toLowerCase()) ||
-            (df.author_name &&
-              df.author_name.toLowerCase() === cleanUsername.toLowerCase()) ||
-            (isOwnProfile && df.user_id === user?.id)
-        );
+        const userDf = allDf.filter(df => {
+          const authorMatch =
+            df.author_username?.toLowerCase() === profileUsername.toLowerCase() ||
+            df.author_name?.toLowerCase() === profileUsername.toLowerCase();
+          const ownerMatch = isOwnProfile && df.user_id === user?.id;
+          return authorMatch || ownerMatch;
+        });
         setDotfiles(userDf);
 
         // Filter posts by this user
-        const userPosts = allPosts.filter(
-          p =>
-            (p.author_username &&
-              p.author_username.toLowerCase() === cleanUsername.toLowerCase()) ||
-            (p.author_name &&
-              p.author_name.toLowerCase() === cleanUsername.toLowerCase()) ||
-            (isOwnProfile && p.user_id === user?.id)
-        );
+        const userPosts = allPosts.filter(p => {
+          const authorMatch =
+            p.author_username?.toLowerCase() === profileUsername.toLowerCase() ||
+            p.author_name?.toLowerCase() === profileUsername.toLowerCase();
+          const ownerMatch = isOwnProfile && p.user_id === user?.id;
+          return authorMatch || ownerMatch;
+        });
         setPosts(userPosts);
 
+        // Check follow state
         if (user && profile) {
           const followed = socialService.getFollowedUserIds(user.id);
           setIsFollowing(
-            followed.includes(profile.user_id) || followed.includes(cleanUsername)
+            followed.includes(String(profile.github_user_id)) ||
+              followed.includes(profile.github_username)
           );
         }
       } catch (err) {
@@ -90,7 +115,7 @@ export function ProfilePage() {
       }
     }
     loadProfile();
-  }, [cleanUsername, token, user, isOwnProfile]);
+  }, [profileUsername, user, isOwnProfile]);
 
   const handleToggleFollow = async () => {
     if (!user || !ghUser) {
@@ -99,7 +124,7 @@ export function ProfilePage() {
     }
     const followingNow = await socialService.toggleFollow(
       user.id,
-      ghUser.user_id || cleanUsername
+      String(ghUser.github_user_id || ghUser.github_username)
     );
     setIsFollowing(followingNow);
   };
@@ -107,7 +132,7 @@ export function ProfilePage() {
   const handleDeleteDotfile = async (id: string) => {
     if (!window.confirm('Delete this dotfile?')) return;
     try {
-      await deleteDotfile(token, id);
+      await deleteDotfile(id);
       setDotfiles(prev => prev.filter(d => d.id !== id));
     } catch (err) {
       console.error(err);
@@ -118,19 +143,28 @@ export function ProfilePage() {
     return (
       <Layout>
         <div style={{ padding: '4rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-          Loading GitHub developer profile...
+          Loading developer profile...
         </div>
       </Layout>
     );
   }
 
-  const name = ghUser?.name || cleanUsername;
-  const avatar = ghUser?.avatar_url || `https://github.com/${cleanUsername}.png`;
-  const bio = ghUser?.bio || 'Linux developer & dotfiles creator.';
-  const profileUrl = ghUser?.profile_url || `https://github.com/${cleanUsername}`;
+  // Use real GitHub data or show unavailable state
+  const displayName = ghUser?.name || profileUsername || 'Unknown';
+  const displayUsername = ghUser?.github_username || profileUsername || 'unknown';
+  const avatarUrl = ghUser?.avatar_url;
+  const bio = ghUser?.bio || '';
+  const profileUrl = ghUser?.profile_url || (profileUsername ? `https://github.com/${profileUsername}` : '#');
   const publicRepos = ghUser?.public_repos || 0;
-  const followers = (ghUser?.followers || 0) + (isFollowing ? 1 : 0);
+  const followers = ghUser?.followers || 0;
   const following = ghUser?.following || 0;
+  const company = ghUser?.company;
+  const location = ghUser?.location;
+  const blog = ghUser?.blog;
+
+  // Dotlib-specific stats
+  const dotlibFollowers = 0; // TODO: fetch from socialService
+  const dotlibFollowing = 0; // TODO: fetch from socialService
 
   return (
     <Layout>
@@ -138,32 +172,132 @@ export function ProfilePage() {
         {/* GitHub Developer Profile Header */}
         <div className="dotlib-profile-header">
           <div className="dotlib-profile-user">
-            <img src={avatar} alt={name} className="dotlib-profile-avatar" />
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} className="dotlib-profile-avatar" />
+            ) : (
+              <div
+                className="dotlib-profile-avatar"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'var(--bg-surface-2)',
+                  fontSize: '2rem',
+                  fontWeight: 700,
+                  color: 'var(--fg-muted)',
+                }}
+              >
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+            )}
             <div className="dotlib-profile-info">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <h1 className="dotlib-profile-name">{name}</h1>
-                <span className="dotlib-brand__badge" style={{ fontSize: '0.7rem' }}>
-                  GITHUB VERIFIED
-                </span>
+                <h1 className="dotlib-profile-name">{displayName}</h1>
+                {ghUser && (
+                  <span className="dotlib-brand__badge" style={{ fontSize: '0.7rem' }}>
+                    GITHUB VERIFIED
+                  </span>
+                )}
               </div>
-              <span className="dotlib-profile-handle">@{ghUser?.github_username || cleanUsername}</span>
-              <p className="dotlib-profile-bio">{bio}</p>
+              <span className="dotlib-profile-handle">@{displayUsername}</span>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.5rem', fontSize: '0.85rem' }}>
-                <a
-                  href={profileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ color: 'var(--accent)', fontWeight: 600 }}
+              {bio && <p className="dotlib-profile-bio">{bio}</p>}
+
+              {/* GitHub meta info: company, location, blog */}
+              {(company || location || blog) && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem',
+                    marginTop: '0.4rem',
+                    fontSize: '0.82rem',
+                    color: 'var(--fg-secondary)',
+                  }}
                 >
-                  <Icon icon={faGithub} size="xs" /> GitHub Profile
-                </a>
-                <span style={{ color: 'var(--fg-muted)' }}>•</span>
-                <span style={{ color: 'var(--fg-secondary)' }}>{publicRepos} public repos</span>
-              </div>
+                  {company && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <Icon icon={faBuilding} size="xs" /> {company}
+                    </span>
+                  )}
+                  {location && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <Icon icon={faLocationDot} size="xs" /> {location}
+                    </span>
+                  )}
+                  {blog && (
+                    <a
+                      href={blog.startsWith('http') ? blog : `https://${blog}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        color: 'var(--accent)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      <Icon icon={faLink} size="xs" /> {blog}
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* GitHub stats */}
+              {ghUser && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '1rem',
+                    marginTop: '0.6rem',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  <a
+                    href={profileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: 'var(--accent)', fontWeight: 600 }}
+                  >
+                    <Icon icon={faGithub} size="xs" /> GitHub Profile ↗
+                  </a>
+                  <span style={{ color: 'var(--fg-muted)' }}>•</span>
+                  <span style={{ color: 'var(--fg-secondary)' }}>
+                    <strong>{publicRepos}</strong> GitHub Repositories
+                  </span>
+                  <span style={{ color: 'var(--fg-muted)' }}>•</span>
+                  <span style={{ color: 'var(--fg-secondary)' }}>
+                    <strong>{followers}</strong> GitHub Followers
+                  </span>
+                  <span style={{ color: 'var(--fg-muted)' }}>•</span>
+                  <span style={{ color: 'var(--fg-secondary)' }}>
+                    <strong>{following}</strong> GitHub Following
+                  </span>
+                </div>
+              )}
+
+              {/* GitHub unavailable state */}
+              {ghError === 'unavailable' && !ghUser && (
+                <div
+                  style={{
+                    marginTop: '0.75rem',
+                    padding: '0.6rem 0.85rem',
+                    background: 'color-mix(in srgb, var(--accent-orange) 10%, transparent)',
+                    border: '1px solid color-mix(in srgb, var(--accent-orange) 30%, transparent)',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: '0.82rem',
+                    color: 'var(--fg-secondary)',
+                  }}
+                >
+                  <Icon icon={faCircleInfo} size="xs" /> GitHub profile temporarily unavailable.
+                  Showing cached data if available.
+                </div>
+              )}
             </div>
           </div>
 
+          {/* Stats + Follow button */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '1rem' }}>
             <div className="dotlib-profile-stats">
               <div className="dotlib-profile-stat">
@@ -175,11 +309,11 @@ export function ProfilePage() {
                 <span className="dotlib-profile-stat-lbl">Threads</span>
               </div>
               <div className="dotlib-profile-stat">
-                <span className="dotlib-profile-stat-val">{followers}</span>
+                <span className="dotlib-profile-stat-val">{dotlibFollowers}</span>
                 <span className="dotlib-profile-stat-lbl">Followers</span>
               </div>
               <div className="dotlib-profile-stat">
-                <span className="dotlib-profile-stat-val">{following}</span>
+                <span className="dotlib-profile-stat-val">{dotlibFollowing}</span>
                 <span className="dotlib-profile-stat-lbl">Following</span>
               </div>
             </div>
@@ -267,7 +401,7 @@ export function ProfilePage() {
                   <div className="dotlib-post-header">
                     <div className="dotlib-post-author">
                       <img
-                        src={post.author_image || avatar}
+                        src={post.author_image || avatarUrl}
                         alt={post.author_name}
                         className="dotlib-post-avatar"
                       />
@@ -285,7 +419,7 @@ export function ProfilePage() {
                   <p className="dotlib-post-content">{post.content}</p>
                   <div className="dotlib-post-footer">
                     <span style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-                      <Icon icon={faHeart} size="xs" /> {post.likes_count} ·
+                      <Icon icon={faHeart} size="xs" /> {post.likes_count} ·{' '}
                       <Icon icon={faComment} size="xs" /> {post.comments_count}
                     </span>
                     <Link

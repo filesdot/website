@@ -59,7 +59,7 @@ export function DotfileCard({
 }: DotfileCardProps) {
   const dsColor = DISPLAY_SERVER_COLORS[dotfile.display_server] || 'var(--accent-blue)';
 
-  const { user, token } = useAuthState();
+  const { user } = useAuthState();
 
   const [voteCount, setVoteCount] = useState(dotfile.votes || dotfile.likes_count || 0);
   const [hasVoted, setHasVoted] = useState(false);
@@ -123,7 +123,7 @@ export function DotfileCard({
   };
 
   const handleBookmark = async () => {
-    if (!user || !token) {
+    if (!user) {
       alert('Please sign in with GitHub to bookmark dotfiles!');
       return;
     }
@@ -133,8 +133,7 @@ export function DotfileCard({
       const newState = await bookmarkService.toggleBookmark(
         dotfile.id,
         user.id,
-        isBookmarked,
-        token
+        isBookmarked
       );
       setIsBookmarked(newState);
       onBookmark?.(dotfile.id, newState);

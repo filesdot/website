@@ -23,7 +23,7 @@ export function BookmarksPage() {
     'My Bookmarked Setups | Dotlib',
     'Saved Linux dotfiles configurations and bookmarked community threads.'
   );
-  const { user, token, isAuthenticated } = useAuthState();
+  const { user, isAuthenticated } = useAuthState();
 
   const [bookmarkedDotfiles, setBookmarkedDotfiles] = useState<Dotfile[]>([]);
   const [bookmarkedPosts, setBookmarkedPosts] = useState<SocialPost[]>([]);
@@ -41,8 +41,8 @@ export function BookmarksPage() {
         }
 
         const [allDf, allPosts] = await Promise.all([
-          fetchDotfiles(token),
-          socialService.getPosts(token, 'discover', user.id),
+          fetchDotfiles(),
+          socialService.getPosts('discover', user.id),
         ]);
 
         const dfIds = socialService.getBookmarkedTargetIds(user.id, 'dotfile');
@@ -57,7 +57,7 @@ export function BookmarksPage() {
       }
     }
     loadBookmarks();
-  }, [user, token]);
+  }, [user]);
 
   return (
     <Layout>
