@@ -7,6 +7,14 @@ import { fetchDotfiles } from '../lib/api';
 import { socialService } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import {
+  faMagnifyingGlass,
+  faHeart,
+  faComment,
+  faArrowRight,
+  faCircleInfo,
+} from '../lib/faIcons';
 import type { Dotfile } from '../types/dotfile';
 import type { SocialPost, SocialTag } from '../types/social';
 
@@ -78,7 +86,7 @@ export function SearchPage() {
             style={{ flex: 1, padding: '0.65rem 1rem', fontSize: '1rem' }}
           />
           <button type="submit" className="dotlib-btn dotlib-btn--primary">
-            Search
+            <Icon icon={faMagnifyingGlass} /> Search
           </button>
         </form>
 
@@ -243,17 +251,18 @@ export function SearchPage() {
 
                             <div className="dotlib-post-footer">
                               <span style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-                                ♥ {post.likes_count} likes • 💬 {post.comments_count} comments
+                                <Icon icon={faHeart} size="xs" /> {post.likes_count} ·
+                                <Icon icon={faComment} size="xs" /> {post.comments_count}
                               </span>
                               <Link
                                 to={`/posts/${post.id}`}
                                 style={{
-                                  color: 'var(--accent-blue)',
+                                  color: 'var(--accent)',
                                   fontWeight: 600,
                                   fontSize: '0.85rem',
                                 }}
                               >
-                                View thread →
+                                View thread <Icon icon={faArrowRight} size="xs" />
                               </Link>
                             </div>
                           </div>
@@ -268,17 +277,12 @@ export function SearchPage() {
                 )}
 
                 {dotfiles.length === 0 && posts.length === 0 && tags.length === 0 && (
-                  <div
-                    style={{
-                      padding: '3rem',
-                      textAlign: 'center',
-                      background: 'var(--bg-surface)',
-                      borderRadius: 'var(--radius-lg)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <h3>No matches for "{queryParam}"</h3>
-                    <p style={{ color: 'var(--fg-secondary)', marginTop: '0.5rem' }}>
+                  <div className="dotlib-empty">
+                    <div className="dotlib-empty__icon">
+                      <Icon icon={faCircleInfo} />
+                    </div>
+                    <h3 className="dotlib-empty__title">No matches for "{queryParam}"</h3>
+                    <p className="dotlib-empty__desc">
                       Try shorter keywords like <code>hyprland</code>, <code>sway</code>, or <code>neovim</code>.
                     </p>
                   </div>
@@ -287,17 +291,12 @@ export function SearchPage() {
             )}
           </>
         ) : (
-          <div
-            style={{
-              padding: '3rem',
-              textAlign: 'center',
-              background: 'var(--bg-surface)',
-              borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            <h3 style={{ marginBottom: '0.5rem' }}>Enter a search term above</h3>
-            <p style={{ color: 'var(--fg-secondary)' }}>
+          <div className="dotlib-empty">
+            <div className="dotlib-empty__icon">
+              <Icon icon={faMagnifyingGlass} />
+            </div>
+            <h3 className="dotlib-empty__title">Enter a search term above</h3>
+            <p className="dotlib-empty__desc">
               Search across Hyprland, Niri, Sway setups, terminal configs, authors, and tags.
             </p>
           </div>

@@ -7,6 +7,16 @@ import { fetchDotfiles } from '../lib/api';
 import { socialService } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import { EcosystemLogo } from '../lib/ecosystem';
+import {
+  faArrowLeft,
+  faHeart,
+  faComment,
+  faArrowRight,
+  faFolderOpen,
+  faCircleInfo,
+} from '../lib/faIcons';
 import type { Dotfile } from '../types/dotfile';
 import type { SocialPost, SocialTag } from '../types/social';
 
@@ -72,7 +82,7 @@ export function TagsPage() {
               marginBottom: '1rem',
             }}
           >
-            ← All Ecosystems & Tags
+            <Icon icon={faArrowLeft} size="xs" /> All Ecosystems & Tags
           </Link>
 
           <div
@@ -125,17 +135,14 @@ export function TagsPage() {
               ))}
             </div>
           ) : (
-            <div
-              style={{
-                padding: '2.5rem',
-                textAlign: 'center',
-                color: 'var(--fg-muted)',
-                background: 'var(--bg-surface)',
-                borderRadius: 'var(--radius-md)',
-                marginBottom: '2.5rem',
-              }}
-            >
-              No dotfiles tagged with #{cleanTag} yet.
+            <div className="dotlib-empty" style={{ marginBottom: '2.5rem' }}>
+              <div className="dotlib-empty__icon">
+                <Icon icon={faFolderOpen} />
+              </div>
+              <h3 className="dotlib-empty__title">No dotfiles tagged yet</h3>
+              <p className="dotlib-empty__desc">
+                Be the first to publish a setup tagged with #{cleanTag}.
+              </p>
             </div>
           )}
 
@@ -173,33 +180,32 @@ export function TagsPage() {
                   <p className="dotlib-post-content">{post.content}</p>
                   <div className="dotlib-post-footer">
                     <span style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-                      ♥ {post.likes_count} likes • 💬 {post.comments_count} comments
+                      <Icon icon={faHeart} size="xs" /> {post.likes_count} ·
+                      <Icon icon={faComment} size="xs" /> {post.comments_count}
                     </span>
                     <Link
                       to={`/posts/${post.id}`}
                       style={{
-                        color: 'var(--accent-blue)',
+                        color: 'var(--accent)',
                         fontWeight: 600,
                         fontSize: '0.85rem',
                       }}
                     >
-                      View thread →
+                      View thread <Icon icon={faArrowRight} size="xs" />
                     </Link>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div
-              style={{
-                padding: '2.5rem',
-                textAlign: 'center',
-                color: 'var(--fg-muted)',
-                background: 'var(--bg-surface)',
-                borderRadius: 'var(--radius-md)',
-              }}
-            >
-              No threads tagged with #{cleanTag} yet.
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faCircleInfo} />
+              </div>
+              <h3 className="dotlib-empty__title">No threads tagged yet</h3>
+              <p className="dotlib-empty__desc">
+                Start a discussion about #{cleanTag}.
+              </p>
             </div>
           )}
         </div>
@@ -272,20 +278,23 @@ export function TagsPage() {
                   background: 'var(--bg-surface)',
                 }}
               >
-                <div>
-                  <span
-                    style={{
-                      fontWeight: 700,
-                      fontSize: '1.05rem',
-                      color: 'var(--fg-primary)',
-                      display: 'block',
-                    }}
-                  >
-                    #{t.name}
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--fg-muted)', textTransform: 'uppercase' }}>
-                    {t.category || 'general'}
-                  </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                  <EcosystemLogo name={t.name} size={20} />
+                  <div style={{ minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '1.05rem',
+                        color: 'var(--fg-primary)',
+                        display: 'block',
+                      }}
+                    >
+                      #{t.name}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--fg-muted)', textTransform: 'uppercase' }}>
+                      {t.category || 'general'}
+                    </span>
+                  </div>
                 </div>
                 <span
                   style={{

@@ -4,6 +4,16 @@ import { Layout } from '../components/Layout';
 import { useAuthState } from '../hooks/useAuthState';
 import { useTheme } from '../hooks/useTheme';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import {
+  faMoon,
+  faSun,
+  faRightFromBracket,
+  faCheck,
+  faTrash,
+  faUserGear,
+  faServer,
+} from '../lib/faIcons';
 
 export function SettingsPage() {
   usePageTitle(
@@ -11,7 +21,7 @@ export function SettingsPage() {
     'Manage your developer identity, interface theme, and local GitHub cache.'
   );
   const { user, isAuthenticated, signOut } = useAuthState();
-  const { toggleTheme } = useTheme();
+  const { toggleTheme, theme } = useTheme();
   const [cacheCleared, setCacheCleared] = useState(false);
 
   const handleClearCache = () => {
@@ -50,7 +60,7 @@ export function SettingsPage() {
             Switch between dark modern Linux desktop style and light theme.
           </p>
           <button onClick={toggleTheme} className="dotlib-btn dotlib-btn--secondary">
-            Toggle Light / Dark Mode 🌓
+            <Icon icon={theme === 'dark' ? faSun : faMoon} /> Switch to {theme === 'dark' ? 'Light' : 'Dark'} Mode
           </button>
         </div>
 
@@ -60,7 +70,7 @@ export function SettingsPage() {
           style={{ padding: '1.5rem', marginBottom: '1.5rem', background: 'var(--bg-surface)' }}
         >
           <h2 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-            GitHub Identity Connection
+            <Icon icon={faUserGear} /> GitHub Identity Connection
           </h2>
           {isAuthenticated && user ? (
             <div>
@@ -98,11 +108,11 @@ export function SettingsPage() {
                 onClick={signOut}
                 className="dotlib-btn"
                 style={{
-                  background: 'rgba(224, 27, 36, 0.15)',
+                  background: 'color-mix(in srgb, var(--accent-red) 12%, transparent)',
                   color: 'var(--accent-red)',
                 }}
               >
-                Sign out of Dotlib
+                <Icon icon={faRightFromBracket} /> Sign out of Dotlib
               </button>
             </div>
           ) : (
@@ -124,7 +134,15 @@ export function SettingsPage() {
             Dotlib caches GitHub profile information to ensure fast page loads and protection against rate limits.
           </p>
           <button onClick={handleClearCache} className="dotlib-btn dotlib-btn--secondary">
-            {cacheCleared ? '✓ GitHub Profile Cache Cleared!' : 'Clear GitHub Profile Cache'}
+            {cacheCleared ? (
+              <>
+                <Icon icon={faCheck} /> GitHub Profile Cache Cleared!
+              </>
+            ) : (
+              <>
+                <Icon icon={faTrash} /> Clear GitHub Profile Cache
+              </>
+            )}
           </button>
         </div>
 
@@ -134,7 +152,7 @@ export function SettingsPage() {
           style={{ padding: '1.5rem', background: 'var(--bg-surface)' }}
         >
           <h2 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-            Architecture & Infrastructure
+            <Icon icon={faServer} /> Architecture & Infrastructure
           </h2>
           <p style={{ color: 'var(--fg-secondary)', fontSize: '0.85rem', lineHeight: '1.6' }}>
             • <strong>Identity Source:</strong> GitHub OAuth (Neon Auth)<br />

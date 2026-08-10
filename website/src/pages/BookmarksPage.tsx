@@ -7,6 +7,14 @@ import { fetchDotfiles } from '../lib/api';
 import { socialService } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import {
+  faHeart,
+  faComment,
+  faArrowRight,
+  faBookmark,
+  faFolderOpen,
+} from '../lib/faIcons';
 import type { Dotfile } from '../types/dotfile';
 import type { SocialPost } from '../types/social';
 
@@ -114,16 +122,17 @@ export function BookmarksPage() {
               ))}
             </div>
           ) : (
-            <div
-              style={{
-                padding: '3rem',
-                textAlign: 'center',
-                color: 'var(--fg-muted)',
-                background: 'var(--bg-surface)',
-                borderRadius: 'var(--radius-md)',
-              }}
-            >
-              No bookmarked dotfiles yet. Explore the directory and bookmark your favorites!
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faFolderOpen} />
+              </div>
+              <h3 className="dotlib-empty__title">No bookmarked dotfiles</h3>
+              <p className="dotlib-empty__desc">
+                Explore the directory and bookmark your favorite setups.
+              </p>
+              <Link to="/dotfiles" className="dotlib-btn dotlib-btn--primary">
+                Explore Dotfiles
+              </Link>
             </div>
           )
         ) : bookmarkedPosts.length > 0 ? (
@@ -156,33 +165,32 @@ export function BookmarksPage() {
                 <p className="dotlib-post-content">{post.content}</p>
                 <div className="dotlib-post-footer">
                   <span style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-                    ♥ {post.likes_count} likes • 💬 {post.comments_count} comments
+                    <Icon icon={faHeart} size="xs" /> {post.likes_count} ·
+                    <Icon icon={faComment} size="xs" /> {post.comments_count}
                   </span>
                   <Link
                     to={`/posts/${post.id}`}
                     style={{
-                      color: 'var(--accent-blue)',
+                      color: 'var(--accent)',
                       fontWeight: 600,
                       fontSize: '0.85rem',
                     }}
                   >
-                    View thread →
+                    View thread <Icon icon={faArrowRight} size="xs" />
                   </Link>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div
-            style={{
-              padding: '3rem',
-              textAlign: 'center',
-              color: 'var(--fg-muted)',
-              background: 'var(--bg-surface)',
-              borderRadius: 'var(--radius-md)',
-            }}
-          >
-            No bookmarked community threads yet.
+          <div className="dotlib-empty">
+            <div className="dotlib-empty__icon">
+              <Icon icon={faBookmark} />
+            </div>
+            <h3 className="dotlib-empty__title">No bookmarked threads</h3>
+            <p className="dotlib-empty__desc">
+              Bookmark community threads you want to revisit.
+            </p>
           </div>
         )}
       </div>

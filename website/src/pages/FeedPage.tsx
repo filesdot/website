@@ -5,6 +5,15 @@ import { Layout } from '../components/Layout';
 import { socialService, calculateTrendingScore } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import {
+  faFire,
+  faHeart,
+  faComment,
+  faBookmark,
+  faPenToSquare,
+  faArrowRight,
+} from '../lib/faIcons';
 import type { SocialPost } from '../types/social';
 
 export function FeedPage() {
@@ -142,7 +151,7 @@ export function FeedPage() {
                 view === 'trending' ? 'dotlib-feed-tab--active' : ''
               }`}
             >
-              Trending 🔥
+              <Icon icon={faFire} size="xs" /> Trending
             </button>
           </div>
 
@@ -207,7 +216,13 @@ export function FeedPage() {
                   className="dotlib-btn dotlib-btn--primary"
                   style={{ opacity: isPosting ? 0.6 : 1 }}
                 >
-                  {isPosting ? 'Posting...' : 'Post Thread'}
+                  {isPosting ? (
+                    'Posting...'
+                  ) : (
+                    <>
+                      <Icon icon={faPenToSquare} /> Post Thread
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -308,16 +323,14 @@ export function FeedPage() {
                           }`}
                           title="Like post"
                         >
-                          <span>{post.is_liked ? '♥' : '♡'}</span>
-                          <span>{post.likes_count}</span>
+                          <Icon icon={faHeart} /> <span>{post.likes_count}</span>
                         </button>
                         <Link
                           to={`/posts/${post.id}`}
                           className="df-card__action-btn"
                           title="Comments"
                         >
-                          <span>💬</span>
-                          <span>{post.comments_count}</span>
+                          <Icon icon={faComment} /> <span>{post.comments_count}</span>
                         </Link>
                         <button
                           onClick={() => handleToggleBookmark(post)}
@@ -326,8 +339,7 @@ export function FeedPage() {
                           }`}
                           title="Bookmark post"
                         >
-                          <span>{post.is_bookmarked ? '★' : '☆'}</span>
-                          <span>{post.bookmarks_count}</span>
+                          <Icon icon={faBookmark} /> <span>{post.bookmarks_count}</span>
                         </button>
                       </div>
 
@@ -335,11 +347,11 @@ export function FeedPage() {
                         to={`/posts/${post.id}`}
                         style={{
                           fontSize: '0.825rem',
-                          color: 'var(--accent-blue)',
+                          color: 'var(--accent)',
                           fontWeight: 600,
                         }}
                       >
-                        Discussion →
+                        Discussion <Icon icon={faArrowRight} size="xs" />
                       </Link>
                     </div>
                   </div>

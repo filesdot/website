@@ -1,6 +1,8 @@
 // src/components/AddDotfileModal.tsx
 import { useState, useEffect, type FormEvent } from 'react';
 import type { CreateDotfileInput, DisplayServer } from '../types/dotfile';
+import { Icon } from './Icon';
+import { faXmark } from '../lib/faIcons';
 
 interface AddDotfileModalProps {
   isOpen: boolean;
@@ -173,8 +175,12 @@ export function AddDotfileModal({ isOpen, onClose, onSubmit }: AddDotfileModalPr
             <span className="dot dot--green" />
             <span className="modal-container__titlebar-text">Publish Linux Dotfiles</span>
           </div>
-          <button onClick={onClose} style={{ fontSize: '1.1rem', color: 'var(--fg-muted)' }}>
-            ×
+          <button
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', color: 'var(--fg-muted)' }}
+            aria-label="Close"
+          >
+            <Icon icon={faXmark} />
           </button>
         </div>
 
@@ -397,9 +403,10 @@ export function AddDotfileModal({ isOpen, onClose, onSubmit }: AddDotfileModalPr
                   <button
                     type="button"
                     onClick={() => removeTag(t)}
-                    style={{ marginLeft: '4px', opacity: 0.8 }}
+                    style={{ marginLeft: '4px', opacity: 0.8, background: 'none', border: 'none', color: 'inherit', lineHeight: 1 }}
+                    aria-label={`Remove tag ${t}`}
                   >
-                    ×
+                    <Icon icon={faXmark} size="xs" />
                   </button>
                 </span>
               ))}

@@ -8,6 +8,18 @@ import { socialService } from '../services/socialService';
 import { githubService } from '../services/githubService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import {
+  faGithub,
+  faCheck,
+  faUserPlus,
+  faHeart,
+  faComment,
+  faArrowRight,
+  faBookmark,
+  faFolderOpen,
+  faCircleInfo,
+} from '../lib/faIcons';
 import type { Dotfile } from '../types/dotfile';
 import type { SocialPost, CachedGitHubUser } from '../types/social';
 
@@ -142,9 +154,9 @@ export function ProfilePage() {
                   href={profileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: 'var(--accent-blue)', fontWeight: 600 }}
+                  style={{ color: 'var(--accent)', fontWeight: 600 }}
                 >
-                  ↗ GitHub Profile
+                  <Icon icon={faGithub} size="xs" /> GitHub Profile
                 </a>
                 <span style={{ color: 'var(--fg-muted)' }}>•</span>
                 <span style={{ color: 'var(--fg-secondary)' }}>{publicRepos} public repos</span>
@@ -179,7 +191,15 @@ export function ProfilePage() {
                   isFollowing ? 'dotlib-btn--secondary' : 'dotlib-btn--primary'
                 }`}
               >
-                {isFollowing ? '✓ Following' : '+ Follow Creator'}
+                {isFollowing ? (
+                  <>
+                    <Icon icon={faCheck} /> Following
+                  </>
+                ) : (
+                  <>
+                    <Icon icon={faUserPlus} /> Follow Creator
+                  </>
+                )}
               </button>
             )}
           </div>
@@ -229,16 +249,14 @@ export function ProfilePage() {
               ))}
             </div>
           ) : (
-            <div
-              style={{
-                padding: '3rem',
-                textAlign: 'center',
-                color: 'var(--fg-muted)',
-                background: 'var(--bg-surface)',
-                borderRadius: 'var(--radius-md)',
-              }}
-            >
-              No dotfiles published by this developer yet.
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faFolderOpen} />
+              </div>
+              <h3 className="dotlib-empty__title">No dotfiles published</h3>
+              <p className="dotlib-empty__desc">
+                This developer hasn't published any setups yet.
+              </p>
             </div>
           )
         ) : activeTab === 'posts' ? (
@@ -267,44 +285,41 @@ export function ProfilePage() {
                   <p className="dotlib-post-content">{post.content}</p>
                   <div className="dotlib-post-footer">
                     <span style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-                      ♥ {post.likes_count} likes • 💬 {post.comments_count} comments
+                      <Icon icon={faHeart} size="xs" /> {post.likes_count} ·
+                      <Icon icon={faComment} size="xs" /> {post.comments_count}
                     </span>
                     <Link
                       to={`/posts/${post.id}`}
-                      style={{ color: 'var(--accent-blue)', fontWeight: 600, fontSize: '0.85rem' }}
+                      style={{ color: 'var(--accent)', fontWeight: 600, fontSize: '0.85rem' }}
                     >
-                      View thread →
+                      View thread <Icon icon={faArrowRight} size="xs" />
                     </Link>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div
-              style={{
-                padding: '3rem',
-                textAlign: 'center',
-                color: 'var(--fg-muted)',
-                background: 'var(--bg-surface)',
-                borderRadius: 'var(--radius-md)',
-              }}
-            >
-              No threads created by this developer yet.
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faCircleInfo} />
+              </div>
+              <h3 className="dotlib-empty__title">No threads yet</h3>
+              <p className="dotlib-empty__desc">
+                This developer hasn't started any discussions.
+              </p>
             </div>
           )
         ) : (
-          <div
-            style={{
-              padding: '3rem',
-              textAlign: 'center',
-              color: 'var(--fg-muted)',
-              background: 'var(--bg-surface)',
-              borderRadius: 'var(--radius-md)',
-            }}
-          >
-            <p style={{ marginBottom: '1rem' }}>Your saved dotfiles and bookmarked threads.</p>
+          <div className="dotlib-empty">
+            <div className="dotlib-empty__icon">
+              <Icon icon={faBookmark} />
+            </div>
+            <h3 className="dotlib-empty__title">Your saved setups</h3>
+            <p className="dotlib-empty__desc">
+              View your bookmarked dotfiles and threads.
+            </p>
             <Link to="/bookmarks" className="dotlib-btn dotlib-btn--primary">
-              Open Bookmarks Page →
+              <Icon icon={faBookmark} /> Open Bookmarks Page
             </Link>
           </div>
         )}

@@ -1,14 +1,26 @@
 // src/components/UserAvatar.tsx
 import { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuthState } from '../hooks/useAuthState';
 import { useTheme } from '../hooks/useTheme';
+import { Icon } from './Icon';
+import {
+  faUser,
+  faBookmark,
+  faGear,
+  faRightFromBracket,
+  faMoon,
+  faSun,
+  faCrown,
+  faShield,
+  faCheck,
+} from '../lib/faIcons';
 
 export function UserAvatar() {
   const { user, signOut } = useAuthState();
-  const { toggleTheme } = useTheme();
+  const { toggleTheme, theme } = useTheme();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [localTheme, setLocalTheme] = useState<'dark' | 'light'>('dark');
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Close menu when clicking outside or pressing Escape
@@ -43,19 +55,26 @@ export function UserAvatar() {
       ? user.email.slice(0, 2).toUpperCase()
       : '??';
 
-  const handleThemeToggle = () => {
-    setLocalTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
-    toggleTheme();
-  };
-
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'admin':
-        return { icon: '👑', label: 'ADMIN', color: 'var(--accent-red, #e01b24)' };
+        return {
+          icon: <Icon icon={faCrown} size="xs" />,
+          label: 'ADMIN',
+          color: 'var(--accent-red)',
+        };
       case 'mod':
-        return { icon: '🛡️', label: 'MOD', color: 'var(--accent-blue, #3584e4)' };
+        return {
+          icon: <Icon icon={faShield} size="xs" />,
+          label: 'MOD',
+          color: 'var(--accent-blue)',
+        };
       case 'verified':
-        return { icon: '✓', label: 'VERIFIED', color: 'var(--accent-teal, #2ec27e)' };
+        return {
+          icon: <Icon icon={faCheck} size="xs" />,
+          label: 'VERIFIED',
+          color: 'var(--accent-teal)',
+        };
       default:
         return null;
     }
@@ -104,7 +123,7 @@ export function UserAvatar() {
               <div className="user-avatar__menu-text">
                 <div className="user-avatar__menu-name-row">
                   <span className="user-avatar__menu-name">
-                    {user.name || 'ANONYMOUS'}
+                    {user.name || 'Anonymous'}
                   </span>
                   {roleBadge && (
                     <span
@@ -140,39 +159,50 @@ export function UserAvatar() {
           <div className="user-avatar__menu-divider" />
 
           <div className="user-avatar__menu-nav">
-            <a
-              href={`/users/${user.username || user.id}`}
+            <Link
+              to={`/users/${user.username || user.id}`}
               className="user-avatar__menu-item"
               onClick={() => setMenuOpen(false)}
               role="menuitem"
             >
-              <span className="item-icon">👤</span> My Profile
-            </a>
-            <a
-              href="/bookmarks"
+              <span className="item-icon">
+                <Icon icon={faUser} />
+              </span>
+              My Profile
+            </Link>
+            <Link
+              to="/bookmarks"
               className="user-avatar__menu-item"
               onClick={() => setMenuOpen(false)}
               role="menuitem"
             >
-              <span className="item-icon">♥</span> Bookmarks
-            </a>
-            <a
-              href="/settings"
+              <span className="item-icon">
+                <Icon icon={faBookmark} />
+              </span>
+              Bookmarks
+            </Link>
+            <Link
+              to="/settings"
               className="user-avatar__menu-item"
               onClick={() => setMenuOpen(false)}
               role="menuitem"
             >
-              <span className="item-icon">⚙</span> Settings
-            </a>
+              <span className="item-icon">
+                <Icon icon={faGear} />
+              </span>
+              Settings
+            </Link>
 
             <button
               className="user-avatar__menu-item"
-              onClick={handleThemeToggle}
-              aria-label={`Switch to ${localTheme === 'dark' ? 'light' : 'dark'} theme`}
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
               role="menuitem"
             >
-              <span className="item-icon">{localTheme === 'dark' ? '🌙 ' : '☀️ '}</span>
-              Theme: {localTheme === 'dark' ? 'Dark' : 'Light'}
+              <span className="item-icon">
+                <Icon icon={theme === 'dark' ? faSun : faMoon} />
+              </span>
+              Theme: {theme === 'dark' ? 'Dark' : 'Light'}
             </button>
           </div>
 
@@ -186,7 +216,10 @@ export function UserAvatar() {
             }}
             role="menuitem"
           >
-            <span className="item-icon">↗</span> SIGN OUT
+            <span className="item-icon">
+              <Icon icon={faRightFromBracket} />
+            </span>
+            Sign out
           </button>
         </div>
       )}

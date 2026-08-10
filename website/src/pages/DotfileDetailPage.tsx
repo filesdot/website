@@ -7,6 +7,15 @@ import { socialService } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { sanitizeImageUrl, sanitizeExternalUrl } from '../lib/urlValidator';
+import { Icon } from '../components/Icon';
+import {
+  faArrowLeft,
+  faArrowUpRightFromSquare,
+  faCopy,
+  faTerminal,
+  faTrash,
+  faCommentDots,
+} from '../lib/faIcons';
 import type { Dotfile } from '../types/dotfile';
 import type { SocialComment } from '../types/social';
 
@@ -109,7 +118,7 @@ export function DotfileDetailPage() {
             className="dotlib-btn dotlib-btn--secondary"
             style={{ marginTop: '1rem' }}
           >
-            ← Back to Directory
+            <Icon icon={faArrowLeft} /> Back to Directory
           </button>
         </div>
       </Layout>
@@ -140,7 +149,7 @@ export function DotfileDetailPage() {
             marginBottom: '1.25rem',
           }}
         >
-          ← Back to Directory
+          <Icon icon={faArrowLeft} /> Back to Directory
         </button>
 
         <div className="dotlib-detail-header">
@@ -167,24 +176,24 @@ export function DotfileDetailPage() {
                 rel="noreferrer"
                 className="dotlib-btn dotlib-btn--primary"
               >
-                <span>↗</span> Git Repository
+                <Icon icon={faArrowUpRightFromSquare} /> Git Repository
               </a>
               <button
                 onClick={handleCopyRepo}
                 className="dotlib-btn dotlib-btn--secondary"
               >
-                {copied ? 'Copied!' : 'Copy Repo URL'}
+                <Icon icon={faCopy} /> {copied ? 'Copied!' : 'Copy Repo URL'}
               </button>
               {user?.id === dotfile.user_id && (
                 <button
                   onClick={handleDelete}
                   className="dotlib-btn"
                   style={{
-                    background: 'rgba(224, 27, 36, 0.15)',
+                    background: 'color-mix(in srgb, var(--accent-red) 12%, transparent)',
                     color: 'var(--accent-red)',
                   }}
                 >
-                  Delete
+                  <Icon icon={faTrash} /> Delete
                 </button>
               )}
             </div>
@@ -256,7 +265,7 @@ export function DotfileDetailPage() {
               justifyContent: 'center',
             }}
           >
-            <span style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>⌨</span>
+            <Icon icon={faTerminal} size="2x" style={{ color: 'var(--fg-muted)', marginBottom: '0.5rem' }} />
             <span style={{ fontSize: '0.85rem', color: 'var(--fg-secondary)' }}>
               NO PREVIEW IMAGE AVAILABLE
             </span>
@@ -417,17 +426,14 @@ export function DotfileDetailPage() {
               ))}
             </div>
           ) : (
-            <div
-              style={{
-                padding: '3rem',
-                textAlign: 'center',
-                color: 'var(--fg-muted)',
-                background: 'var(--bg-surface)',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              No comments yet. Be the first to start a discussion about this setup!
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faCommentDots} />
+              </div>
+              <h3 className="dotlib-empty__title">No comments yet</h3>
+              <p className="dotlib-empty__desc">
+                Be the first to start a discussion about this setup.
+              </p>
             </div>
           )}
         </div>

@@ -4,10 +4,23 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthState } from '../hooks/useAuthState';
 import { useTheme } from '../hooks/useTheme';
 import { UserAvatar } from './UserAvatar';
+import { DotlibLogo } from './DotlibLogo';
+import { Icon } from './Icon';
+import {
+  faHouse,
+  faCompass,
+  faRss,
+  faFolderOpen,
+  faMagnifyingGlass,
+  faMoon,
+  faSun,
+  faTags,
+  faGithub,
+} from '../lib/faIcons';
 
 export function Navbar() {
   const { isAuthenticated, isLoading } = useAuthState();
-  const { toggleTheme } = useTheme();
+  const { toggleTheme, theme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,13 +57,8 @@ export function Navbar() {
         {/* Brand / Logo */}
         <div className="dotlib-navbar__left">
           <Link to="/" className="dotlib-brand" aria-label="Dotlib Home">
-            <div className="dotlib-brand__icon">
-              <span className="dotlib-brand__dot dotlib-brand__dot--blue" />
-              <span className="dotlib-brand__dot dotlib-brand__dot--teal" />
-              <span className="dotlib-brand__dot dotlib-brand__dot--orange" />
-            </div>
+            <DotlibLogo size={28} />
             <span className="dotlib-brand__name">Dotlib</span>
-            <span className="dotlib-brand__badge">LINUX COMMUNITY</span>
           </Link>
         </div>
 
@@ -62,7 +70,7 @@ export function Navbar() {
               `dotlib-nav__link ${isActive ? 'dotlib-nav__link--active' : ''}`
             }
           >
-            Explore
+            <Icon icon={faCompass} size="xs" /> Explore
           </NavLink>
           <NavLink
             to="/feed"
@@ -70,7 +78,7 @@ export function Navbar() {
               `dotlib-nav__link ${isActive ? 'dotlib-nav__link--active' : ''}`
             }
           >
-            Feed
+            <Icon icon={faRss} size="xs" /> Feed
           </NavLink>
           <NavLink
             to="/dotfiles"
@@ -82,7 +90,7 @@ export function Navbar() {
               }`
             }
           >
-            Dotfiles
+            <Icon icon={faFolderOpen} size="xs" /> Dotfiles
           </NavLink>
           <NavLink
             to="/posts"
@@ -90,7 +98,7 @@ export function Navbar() {
               `dotlib-nav__link ${isActive ? 'dotlib-nav__link--active' : ''}`
             }
           >
-            Posts
+            <Icon icon={faTags} size="xs" /> Posts
           </NavLink>
           <NavLink
             to="/tags"
@@ -98,7 +106,7 @@ export function Navbar() {
               `dotlib-nav__link ${isActive ? 'dotlib-nav__link--active' : ''}`
             }
           >
-            Tags
+            <Icon icon={faTags} size="xs" /> Tags
           </NavLink>
         </nav>
 
@@ -112,7 +120,7 @@ export function Navbar() {
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search dotfiles, WMs, tags (/)"
+              placeholder="Search Hyprland, Niri, tags…"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="dotlib-search-bar__input"
@@ -123,7 +131,7 @@ export function Navbar() {
               className="dotlib-search-bar__btn"
               aria-label="Submit search"
             >
-              🔍
+              <Icon icon={faMagnifyingGlass} size="xs" />
             </button>
           </form>
 
@@ -133,7 +141,7 @@ export function Navbar() {
             title="Toggle theme"
             aria-label="Toggle theme mode"
           >
-            <span>🌓</span>
+            <Icon icon={theme === 'dark' ? faSun : faMoon} />
           </button>
 
           {!isLoading && (
@@ -142,13 +150,7 @@ export function Navbar() {
                 <UserAvatar />
               ) : (
                 <Link to="/auth" className="dotlib-btn dotlib-btn--github">
-                  <svg
-                    className="dotlib-btn__icon"
-                    viewBox="0 0 16 16"
-                    fill="currentColor"
-                  >
-                    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8" />
-                  </svg>
+                  <Icon icon={faGithub} />
                   <span>Sign in</span>
                 </Link>
               )}
@@ -167,7 +169,9 @@ export function Navbar() {
             }`
           }
         >
-          <span className="dotlib-mobile-nav__icon">🏠</span>
+          <span className="dotlib-mobile-nav__icon">
+            <Icon icon={faHouse} />
+          </span>
           <span>Home</span>
         </NavLink>
         <NavLink
@@ -176,7 +180,9 @@ export function Navbar() {
             `dotlib-mobile-nav__item ${isActive ? 'active' : ''}`
           }
         >
-          <span className="dotlib-mobile-nav__icon">🧭</span>
+          <span className="dotlib-mobile-nav__icon">
+            <Icon icon={faCompass} />
+          </span>
           <span>Explore</span>
         </NavLink>
         <NavLink
@@ -185,7 +191,9 @@ export function Navbar() {
             `dotlib-mobile-nav__item ${isActive ? 'active' : ''}`
           }
         >
-          <span className="dotlib-mobile-nav__icon">💬</span>
+          <span className="dotlib-mobile-nav__icon">
+            <Icon icon={faRss} />
+          </span>
           <span>Feed</span>
         </NavLink>
         <NavLink
@@ -196,7 +204,9 @@ export function Navbar() {
             }`
           }
         >
-          <span className="dotlib-mobile-nav__icon">📦</span>
+          <span className="dotlib-mobile-nav__icon">
+            <Icon icon={faFolderOpen} />
+          </span>
           <span>Dotfiles</span>
         </NavLink>
         <NavLink
@@ -205,7 +215,9 @@ export function Navbar() {
             `dotlib-mobile-nav__item ${isActive ? 'active' : ''}`
           }
         >
-          <span className="dotlib-mobile-nav__icon">🔍</span>
+          <span className="dotlib-mobile-nav__icon">
+            <Icon icon={faMagnifyingGlass} />
+          </span>
           <span>Search</span>
         </NavLink>
       </nav>
