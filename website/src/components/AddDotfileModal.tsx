@@ -1,5 +1,5 @@
 // src/components/AddDotfileModal.tsx
-import { useState, type FormEvent, useEffect, useRef } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import type { CreateDotfileInput, DisplayServer } from '../types/dotfile';
 
 interface AddDotfileModalProps {
@@ -9,137 +9,123 @@ interface AddDotfileModalProps {
 }
 
 const WM_PRESETS = [
-  'Hyprland', 'Sway', 'River', 'Wayfire', 'LabWC',
-  'dwm', 'awesome', 'i3', 'i3-gaps', 'bspwm',
-  'Qtile', 'Xmonad', 'Herbstluftwm', 'Openbox', 'Fluxbox',
-  'GNOME', 'KDE Plasma', 'XFCE', 'Cinnamon',
+  'Hyprland',
+  'Niri',
+  'Sway',
+  'River',
+  'Wayfire',
+  'i3-gaps',
+  'dwm',
+  'bspwm',
+  'awesome',
+  'Qtile',
+  'GNOME',
+  'KDE Plasma',
 ];
 
 const DISTRO_PRESETS = [
-  'Arch Linux', 'NixOS', 'Fedora', 'Ubuntu', 'Debian',
-  'Gentoo', 'Void Linux', 'Artix Linux', 'Manjaro',
-  'openSUSE', 'Alpine Linux', 'Linux Mint', 'Other',
+  'Arch Linux',
+  'NixOS',
+  'Fedora',
+  'Ubuntu',
+  'Debian',
+  'Void Linux',
+  'openSUSE',
+  'Gentoo',
 ];
 
-// 🛠️ NEW PRESETS
-const INSTALL_METHODS = ['GNU Stow', 'Chezmoi', 'Nix', 'Ansible', 'Makefile', 'Manual', 'Custom Script'];
-const COLORSCHEMES = ['Catppuccin', 'Gruvbox', 'Nord', 'Tokyo Night', 'Dracula', 'Solarized', 'Everforest', 'Kanagawa', 'Rose Pine', 'Other'];
+const TERMINAL_PRESETS = ['Kitty', 'Alacritty', 'Foot', 'WezTerm', 'Ghostty', 'st', 'GNOME Console'];
+const SHELL_PRESETS = ['Fish', 'Zsh', 'Bash', 'Nushell', 'fish + starship'];
+const EDITOR_PRESETS = ['Neovim', 'VS Code', 'Emacs', 'Helix', 'Vim'];
+
+const TAG_SUGGESTIONS = [
+  'hyprland',
+  'niri',
+  'sway',
+  'waybar',
+  'neovim',
+  'kitty',
+  'alacritty',
+  'fish',
+  'zsh',
+  'tmux',
+  'rofi',
+  'wofi',
+  'dunst',
+  'catppuccin',
+  'gruvbox',
+  'nord',
+  'nixos',
+  'arch',
+];
 
 export function AddDotfileModal({ isOpen, onClose, onSubmit }: AddDotfileModalProps) {
   const [form, setForm] = useState<CreateDotfileInput>({
-    wm_de: '',
+    name: '',
+    description: '',
+    repository_url: '',
+    preview_url: '',
+    tags: [],
+    desktop_environment: 'Hyprland',
+    window_manager: 'Hyprland',
+    terminal: 'Kitty',
+    shell: 'Fish',
+    editor: 'Neovim',
+    wm_de: 'Hyprland',
     display_server: 'Wayland',
-    distro: '',
+    distro: 'Arch Linux',
     github_url: '',
     screenshot_url: '',
-    preview_video_url: '', // 🛠️ NEW
-    description: '',
-    tags: [],
-    install_method: '', // 🛠️ NEW
-    colorscheme: '', // 🛠️ NEW
   });
-  
+
   const [tagInput, setTagInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
-  // 🛠️ UI STATES
-  const [expandedSections, setExpandedSections] = useState({
-    system: true,
-    media: true,
-    details: true,
-  });
-  const [isDragOver, setIsDragOver] = useState(false);
-  const [descLength, setDescLength] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 🛠️ KEYBOARD SHORTCUTS
   useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        document.getElementById('submit-dotfile-btn')?.click();
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
       }
-    };
-    window.addEventListener('keydown', handleKeyDown);
+    }
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const toggleSection = (section: keyof typeof expandedSections) => {
-    setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
-  };
-
-  // 🛠️ DRAG & DROP HANDLERS
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(true);
-  };
-
-  const handleDragLeave = () => setIsDragOver(false);
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
-      // Creates a local preview URL. 
-      // NOTE: To actually save this to your server, you must upload the File object in your onSubmit logic.
-      const localUrl = URL.createObjectURL(file);
-      setForm(prev => ({ ...prev, screenshot_url: localUrl }));
-    }
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const localUrl = URL.createObjectURL(file);
-      setForm(prev => ({ ...prev, screenshot_url: localUrl }));
-    }
-  };
-
-  function handleTagAdd() {
-    const newTags = tagInput
-      .split(',')
-      .map(t => t.trim().toLowerCase().replace(/[^a-z0-9-]/g, ''))
-      .filter(t => t.length > 0 && !form.tags?.includes(t));
-
-    if (newTags.length > 0) {
-      setForm(prev => ({
-        ...prev,
-        tags: [...(prev.tags ?? []), ...newTags],
-      }));
-    }
-    setTagInput('');
-  }
-
-  function handleTagRemove(tag: string) {
-    setForm(prev => ({
-      ...prev,
-      tags: prev.tags?.filter(t => t !== tag) ?? [],
-    }));
-  }
-
-  // 🛠️ URL VALIDATION HELPER
-  const isUrlValid = (url: string) => {
-    if (!url) return true; 
+  const validateUrl = (url: string) => {
+    if (!url) return true;
     try {
-      new URL(url);
-      return true;
+      const parsed = new URL(url);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
     } catch {
       return false;
     }
   };
 
-  async function handleSubmit(e: FormEvent) {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (!form.wm_de.trim() || !form.distro.trim()) {
-      setError('WM/DE dan Distro wajib diisi.');
+    const title = form.name?.trim() || `${form.window_manager || form.wm_de} Setup`;
+    const repo = (form.repository_url || form.github_url || '').trim();
+    const preview = (form.preview_url || form.screenshot_url || '').trim();
+
+    if (!title) {
+      setError('Please provide a name for your setup.');
+      return;
+    }
+
+    if (repo && !validateUrl(repo)) {
+      setError('Repository URL must be a valid HTTP/HTTPS address.');
+      return;
+    }
+
+    if (preview && !validateUrl(preview)) {
+      setError('Preview Image URL must be a valid HTTP/HTTPS address.');
       return;
     }
 
@@ -147,245 +133,337 @@ export function AddDotfileModal({ isOpen, onClose, onSubmit }: AddDotfileModalPr
     try {
       await onSubmit({
         ...form,
-        wm_de: (form.wm_de || '').trim() as string,
-        distro: (form.distro || '').trim() as string,
-        github_url: form.github_url?.trim() || undefined,
-        screenshot_url: form.screenshot_url?.trim() || undefined,
-        preview_video_url: form.preview_video_url?.trim() || undefined,
-        description: form.description?.trim() || undefined,
-        install_method: form.install_method || undefined,
-        colorscheme: form.colorscheme || undefined,
+        name: title,
+        repository_url: repo,
+        github_url: repo,
+        preview_url: preview,
+        screenshot_url: preview,
+        wm_de: form.window_manager || form.wm_de || 'Hyprland',
       });
-
-      // Reset form
-      setForm({
-        wm_de: '', display_server: 'Wayland', distro: '',
-        github_url: '', screenshot_url: '', preview_video_url: '', 
-        description: '', tags: [], install_method: '', colorscheme: '',
-      });
-      setTagInput('');
-      setDescLength(0);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'SUBMIT_FAILED');
+      setError(err instanceof Error ? err.message : 'Failed to publish dotfile');
     } finally {
       setIsSubmitting(false);
     }
-  }
+  };
+
+  const addTag = (t: string) => {
+    const clean = t.trim().toLowerCase();
+    if (clean && !form.tags?.includes(clean)) {
+      setForm(prev => ({ ...prev, tags: [...(prev.tags || []), clean] }));
+    }
+    setTagInput('');
+  };
+
+  const removeTag = (t: string) => {
+    setForm(prev => ({
+      ...prev,
+      tags: prev.tags?.filter(item => item !== t),
+    }));
+  };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-container" onClick={e => e.stopPropagation()}>
-        {/* Titlebar */}
         <div className="modal-container__titlebar">
-          <div className="modal-container__titlebar-dots">
-            <span className="dot dot--red" onClick={onClose} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span className="dot dot--red" onClick={onClose} style={{ cursor: 'pointer' }} />
             <span className="dot dot--yellow" />
             <span className="dot dot--green" />
+            <span className="modal-container__titlebar-text">Publish Linux Dotfiles</span>
           </div>
-          <span className="modal-container__titlebar-text">
-            new_dotfile.sh
-          </span>
-          {/* 🛠️ SHORTCUTS HINT */}
-          <div className="modal-container__shortcuts">
-            <kbd>Esc</kbd> close &nbsp; <kbd>Ctrl+↵</kbd> submit
-          </div>
-          <button className="modal-container__close" onClick={onClose}>×</button>
+          <button onClick={onClose} style={{ fontSize: '1.1rem', color: 'var(--fg-muted)' }}>
+            ×
+          </button>
         </div>
 
-        {/* Form Body */}
-        <form className="modal-form" onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="modal-form">
           {error && (
-            <div className="modal-form__error">
-              <span className="modal-form__error-label">ERROR</span>
+            <div
+              style={{
+                padding: '0.75rem 1rem',
+                background: 'rgba(224, 27, 36, 0.15)',
+                color: 'var(--accent-red)',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: '0.85rem',
+              }}
+            >
               {error}
             </div>
           )}
 
-          {/* SECTION 1: SYSTEM INFO */}
+          {/* Basic Info */}
           <div className="modal-section">
-            <div className="modal-section__header" onClick={() => toggleSection('system')}>
-              <h3>1. SYSTEM INFO</h3>
-              <span className="modal-section__toggle">{expandedSections.system ? '−' : '+'}</span>
-            </div>
-            {expandedSections.system && (
-              <div className="modal-section__content">
-                <div className="modal-form__field">
-                  <label className="modal-form__label" htmlFor="wm-de">WM / DE <span className="required">*</span></label>
-                  <input id="wm-de" className="modal-form__input" type="text" list="wm-presets" placeholder="Hyprland, dwm, i3..." value={form.wm_de} onChange={e => setForm(prev => ({ ...prev, wm_de: e.target.value }))} required />
-                  <datalist id="wm-presets">{WM_PRESETS.map(wm => <option key={wm} value={wm} />)}</datalist>
-                </div>
-
-                {/* 🛠️ TWO COLUMN ROW */}
-                <div className="modal-form__row">
-                  <div className="modal-form__field modal-form__field--grow">
-                    <label className="modal-form__label" htmlFor="distro">DISTRO <span className="required">*</span></label>
-                    <input id="distro" className="modal-form__input" type="text" list="distro-presets" placeholder="Arch Linux, NixOS..." value={form.distro} onChange={e => setForm(prev => ({ ...prev, distro: e.target.value }))} required />
-                    <datalist id="distro-presets">{DISTRO_PRESETS.map(d => <option key={d} value={d} />)}</datalist>
-                  </div>
-                  <div className="modal-form__field">
-                    <label className="modal-form__label" htmlFor="display-server">DISPLAY SERVER</label>
-                    <select id="display-server" className="modal-form__select" value={form.display_server} onChange={e => setForm(prev => ({ ...prev, display_server: e.target.value as DisplayServer }))}>
-                      <option value="Wayland">Wayland</option>
-                      <option value="X11">X11</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* 🛠️ NEW METADATA ROW */}
-                <div className="modal-form__row">
-                  <div className="modal-form__field modal-form__field--grow">
-                    <label className="modal-form__label" htmlFor="install-method">INSTALL METHOD</label>
-                    <input id="install-method" className="modal-form__input" type="text" list="install-presets" placeholder="GNU Stow, Chezmoi..." value={form.install_method ?? ''} onChange={e => setForm(prev => ({ ...prev, install_method: e.target.value }))} />
-                    <datalist id="install-presets">{INSTALL_METHODS.map(m => <option key={m} value={m} />)}</datalist>
-                  </div>
-                  <div className="modal-form__field modal-form__field--grow">
-                    <label className="modal-form__label" htmlFor="colorscheme">COLORSCHEME</label>
-                    <input id="colorscheme" className="modal-form__input" type="text" list="colorscheme-presets" placeholder="Catppuccin, Gruvbox..." value={form.colorscheme ?? ''} onChange={e => setForm(prev => ({ ...prev, colorscheme: e.target.value }))} />
-                    <datalist id="colorscheme-presets">{COLORSCHEMES.map(c => <option key={c} value={c} />)}</datalist>
-                  </div>
-                </div>
+            <div className="modal-section__header">1. Configuration Title & Description</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Title / Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Nordic Hyprland + Waybar Rice"
+                  value={form.name || ''}
+                  onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
+                  required
+                  style={{ width: '100%' }}
+                />
               </div>
-            )}
+
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Description
+                </label>
+                <textarea
+                  placeholder="Briefly describe your colorscheme, keybindings, and desktop components..."
+                  rows={2}
+                  value={form.description || ''}
+                  onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
+                  style={{ width: '100%', resize: 'vertical' }}
+                />
+              </div>
+            </div>
           </div>
 
-          {/* SECTION 2: MEDIA */}
+          {/* Repository & Image Links */}
           <div className="modal-section">
-            <div className="modal-section__header" onClick={() => toggleSection('media')}>
-              <h3>2. MEDIA & LINKS</h3>
-              <span className="modal-section__toggle">{expandedSections.media ? '−' : '+'}</span>
+            <div className="modal-section__header">2. Repository & Preview Image</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Git Repository URL (https://github.com/...)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://github.com/username/dotfiles"
+                  value={form.repository_url || ''}
+                  onChange={e => setForm(prev => ({ ...prev, repository_url: e.target.value, github_url: e.target.value }))}
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Screenshot Image URL (Direct HTTPS URL)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://images.unsplash.com/... or raw GitHub image URL"
+                  value={form.preview_url || ''}
+                  onChange={e => setForm(prev => ({ ...prev, preview_url: e.target.value, screenshot_url: e.target.value }))}
+                  style={{ width: '100%' }}
+                />
+                <span style={{ fontSize: '0.7rem', color: 'var(--fg-muted)' }}>
+                  Dotlib uses direct external image URLs—no storage upload needed.
+                </span>
+              </div>
             </div>
-            {expandedSections.media && (
-              <div className="modal-section__content">
-                {/* 🛠️ DRAG & DROP ZONE */}
-                <div 
-                  className={`modal-form__dropzone ${isDragOver ? 'modal-form__dropzone--active' : ''}`}
-                  onDragOver={handleDragOver}
-                  onDragLeave={handleDragLeave}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
+          </div>
+
+          {/* Stack & Specifications */}
+          <div className="modal-section">
+            <div className="modal-section__header">3. Linux Ecosystem & Specs</div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '0.75rem',
+              }}
+            >
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Window Manager / DE
+                </label>
+                <select
+                  value={form.window_manager || form.wm_de}
+                  onChange={e =>
+                    setForm(prev => ({
+                      ...prev,
+                      window_manager: e.target.value,
+                      wm_de: e.target.value,
+                    }))
+                  }
+                  style={{ width: '100%' }}
                 >
-                  <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" style={{ display: 'none' }} />
-                  <span className="modal-form__dropzone-icon">📁</span>
-                  <p>Drag & drop screenshot here, or <span className="link">browse</span></p>
-                </div>
-
-                {/* Screenshot URL with Live Preview */}
-                <div className="modal-form__field">
-                  <label className="modal-form__label" htmlFor="screenshot-url">SCREENSHOT URL</label>
-                  <input 
-                    id="screenshot-url" 
-                    className={`modal-form__input ${form.screenshot_url && !isUrlValid(form.screenshot_url) ? 'modal-form__input--error' : ''}`}
-                    type="url" 
-                    placeholder="https://i.imgur.com/xxxxx.png" 
-                    value={form.screenshot_url ?? ''} 
-                    onChange={e => setForm(prev => ({ ...prev, screenshot_url: e.target.value }))} 
-                  />
-                  {!isUrlValid(form.screenshot_url) && <span className="modal-form__hint modal-form__hint--error">Invalid URL format</span>}
-                </div>
-
-                {/* 🛠️ LIVE PREVIEW */}
-                {form.screenshot_url && isUrlValid(form.screenshot_url) && (
-                  <div className="modal-form__preview">
-                    <span className="modal-form__label">LIVE PREVIEW</span>
-                    <div className="modal-form__preview-box">
-                      <img src={form.screenshot_url} alt="Preview" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                    </div>
-                  </div>
-                )}
-
-                {/* 🛠️ NEW VIDEO URL */}
-                <div className="modal-form__field">
-                  <label className="modal-form__label" htmlFor="video-url">PREVIEW VIDEO URL (Optional)</label>
-                  <input 
-                    id="video-url" 
-                    className={`modal-form__input ${form.preview_video_url && !isUrlValid(form.preview_video_url) ? 'modal-form__input--error' : ''}`}
-                    type="url" 
-                    placeholder="https://youtube.com/embed/... or .mp4 link" 
-                    value={form.preview_video_url ?? ''} 
-                    onChange={e => setForm(prev => ({ ...prev, preview_video_url: e.target.value }))} 
-                  />
-                </div>
-
-                {/* GitHub URL */}
-                <div className="modal-form__field">
-                  <label className="modal-form__label" htmlFor="github-url">GITHUB REPO URL</label>
-                  <input 
-                    id="github-url" 
-                    className={`modal-form__input ${form.github_url && !isUrlValid(form.github_url) ? 'modal-form__input--error' : ''}`}
-                    type="url" 
-                    placeholder="https://github.com/user/dotfiles" 
-                    value={form.github_url ?? ''} 
-                    onChange={e => setForm(prev => ({ ...prev, github_url: e.target.value }))} 
-                  />
-                </div>
+                  {WM_PRESETS.map(wm => (
+                    <option key={wm} value={wm}>
+                      {wm}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
-          </div>
 
-          {/* SECTION 3: DETAILS */}
-          <div className="modal-section">
-            <div className="modal-section__header" onClick={() => toggleSection('details')}>
-              <h3>3. DETAILS & TAGS</h3>
-              <span className="modal-section__toggle">{expandedSections.details ? '−' : '+'}</span>
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Display Server
+                </label>
+                <select
+                  value={form.display_server}
+                  onChange={e =>
+                    setForm(prev => ({
+                      ...prev,
+                      display_server: e.target.value as DisplayServer,
+                    }))
+                  }
+                  style={{ width: '100%' }}
+                >
+                  <option value="Wayland">Wayland</option>
+                  <option value="X11">X11</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Terminal
+                </label>
+                <select
+                  value={form.terminal || 'Kitty'}
+                  onChange={e => setForm(prev => ({ ...prev, terminal: e.target.value }))}
+                  style={{ width: '100%' }}
+                >
+                  {TERMINAL_PRESETS.map(term => (
+                    <option key={term} value={term}>
+                      {term}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Editor
+                </label>
+                <select
+                  value={form.editor || 'Neovim'}
+                  onChange={e => setForm(prev => ({ ...prev, editor: e.target.value }))}
+                  style={{ width: '100%' }}
+                >
+                  {EDITOR_PRESETS.map(ed => (
+                    <option key={ed} value={ed}>
+                      {ed}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Distribution
+                </label>
+                <select
+                  value={form.distro}
+                  onChange={e => setForm(prev => ({ ...prev, distro: e.target.value }))}
+                  style={{ width: '100%' }}
+                >
+                  {DISTRO_PRESETS.map(d => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--fg-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  Shell
+                </label>
+                <select
+                  value={form.shell || 'Fish'}
+                  onChange={e => setForm(prev => ({ ...prev, shell: e.target.value }))}
+                  style={{ width: '100%' }}
+                >
+                  {SHELL_PRESETS.map(sh => (
+                    <option key={sh} value={sh}>
+                      {sh}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            {expandedSections.details && (
-              <div className="modal-section__content">
-                {/* 🛠️ DESCRIPTION WITH COUNTER */}
-                <div className="modal-form__field">
-                  <label className="modal-form__label" htmlFor="description">
-                    DESCRIPTION 
-                    <span className="modal-form__char-count">{descLength}/500</span>
-                  </label>
-                  <textarea
-                    id="description"
-                    className="modal-form__textarea"
-                    placeholder="Describe your rice... colorscheme, keybinds, workflow..."
-                    rows={4}
-                    maxLength={500}
-                    value={form.description ?? ''}
-                    onChange={e => {
-                      setForm(prev => ({ ...prev, description: e.target.value }));
-                      setDescLength(e.target.value.length);
-                    }}
-                  />
-                </div>
-
-                {/* Tags */}
-                <div className="modal-form__field">
-                  <label className="modal-form__label" htmlFor="tags">TAGS <span className="hint">(comma-separated)</span></label>
-                  <div className="modal-form__tags-input-row">
-                    <input
-                      id="tags"
-                      className="modal-form__input"
-                      type="text"
-                      placeholder="catppuccin, wayland, tiling"
-                      value={tagInput}
-                      onChange={e => setTagInput(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleTagAdd(); } }}
-                    />
-                    <button type="button" className="modal-form__tag-add-btn" onClick={handleTagAdd}>+ ADD</button>
-                  </div>
-                  {form.tags && form.tags.length > 0 && (
-                    <div className="modal-form__tags-list">
-                      {form.tags.map(tag => (
-                        <span key={tag} className="modal-form__tag-chip">
-                          #{tag}
-                          <button type="button" onClick={() => handleTagRemove(tag)}>×</button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Submit */}
-          <div className="modal-form__actions">
-            <button type="button" className="btn btn--secondary" onClick={onClose} disabled={isSubmitting}>CANCEL</button>
-            <button type="submit" id="submit-dotfile-btn" className="btn btn--primary" disabled={isSubmitting}>
-              {isSubmitting ? 'SAVING...' : 'COMMIT →'}
+          {/* Tags */}
+          <div className="modal-section">
+            <div className="modal-section__header">4. Tags</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.75rem' }}>
+              {form.tags?.map(t => (
+                <span
+                  key={t}
+                  className="dotlib-tag-pill"
+                  style={{ background: 'var(--accent-blue)', color: '#fff' }}
+                >
+                  #{t}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(t)}
+                    style={{ marginLeft: '4px', opacity: 0.8 }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+              <input
+                type="text"
+                placeholder="Add a tag (e.g. hyprland, waybar, catppuccin)"
+                value={tagInput}
+                onChange={e => setTagInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addTag(tagInput);
+                  }
+                }}
+                style={{ flex: '1' }}
+              />
+              <button
+                type="button"
+                onClick={() => addTag(tagInput)}
+                className="dotlib-btn dotlib-btn--secondary"
+              >
+                Add
+              </button>
+            </div>
+
+            <div style={{ fontSize: '0.75rem', color: 'var(--fg-muted)', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+              <span>Suggested: </span>
+              {TAG_SUGGESTIONS.map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => addTag(s)}
+                  style={{ color: 'var(--accent-blue)', textDecoration: 'underline' }}
+                >
+                  +{s}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '0.75rem',
+              marginTop: '0.5rem',
+            }}
+          >
+            <button
+              type="button"
+              onClick={onClose}
+              className="dotlib-btn dotlib-btn--secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="dotlib-btn dotlib-btn--primary"
+            >
+              {isSubmitting ? 'Publishing...' : 'Publish Dotfiles'}
             </button>
           </div>
         </form>

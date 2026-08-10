@@ -70,7 +70,7 @@ export function Gallery() {
     if (!userId || !token) return;
     try {
       const bookmarks = await bookmarkService.getMyBookmarks(userId, token);
-      const ids = new Set<string>(bookmarks.map((b: any) => b.id));
+      const ids = new Set<string>(bookmarks.map((b: { id: string }) => b.id));
       setBookmarkedIds(ids);
     } catch (err) {
       console.error("Failed to load bookmarks:", err);
@@ -78,13 +78,16 @@ export function Gallery() {
   }, [userId, token]);
 
   useEffect(() => {
-    if (token) {
-      loadDotfiles();
-      loadBookmarks();
-    } else {
-      setIsLoadingData(false);
-      setBookmarkedIds(new Set());
-    }
+    const timer = setTimeout(() => {
+      if (token) {
+        loadDotfiles();
+        loadBookmarks();
+      } else {
+        setIsLoadingData(false);
+        setBookmarkedIds(new Set());
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [token, loadDotfiles, loadBookmarks]);
 
   // -------------------------------------------------------

@@ -6,22 +6,33 @@ import { useTheme } from '../hooks/useTheme';
 export function UserAvatar() {
   const { user, signOut } = useAuthState();
   const { toggleTheme } = useTheme();
-  
+
   const [menuOpen, setMenuOpen] = useState(false);
-  const [localTheme, setLocalTheme] = useState<'dark' | 'light'>('dark'); // 🛠️ Fallback state for demo
+  const [localTheme, setLocalTheme] = useState<'dark' | 'light'>('dark');
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Tutup menu saat klik di luar
+  // Close menu when clicking outside or pressing Escape
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    }
+
     if (menuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [menuOpen]);
 
   if (!user) return null;
@@ -32,19 +43,21 @@ export function UserAvatar() {
       ? user.email.slice(0, 2).toUpperCase()
       : '??';
 
-  // 🛠️ Handle Theme Toggle (Replace with your actual theme hook logic)
   const handleThemeToggle = () => {
-    setLocalTheme(prev => prev === 'dark' ? 'light' : 'dark');
-    toggleTheme(); 
+    setLocalTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+    toggleTheme();
   };
 
-  // 🛠️ Role Badge Mapping
   const getRoleBadge = (role?: string) => {
-    switch(role) {
-      case 'admin': return { icon: '👑', label: 'ADMIN', color: 'var(--accent-red, #ff4d4f)' };
-      case 'mod': return { icon: '🛡️', label: 'MOD', color: 'var(--accent-blue, #4dabf7)' };
-      case 'verified': return { icon: '✓', label: 'VERIFIED', color: 'var(--accent-green, #51cf66)' };
-      default: return null;
+    switch (role) {
+      case 'admin':
+        return { icon: '👑', label: 'ADMIN', color: 'var(--accent-red, #e01b24)' };
+      case 'mod':
+        return { icon: '🛡️', label: 'MOD', color: 'var(--accent-blue, #3584e4)' };
+      case 'verified':
+        return { icon: '✓', label: 'VERIFIED', color: 'var(--accent-teal, #2ec27e)' };
+      default:
+        return null;
     }
   };
   const roleBadge = getRoleBadge(user.role);
@@ -54,22 +67,37 @@ export function UserAvatar() {
       <button
         className="user-avatar__trigger"
         onClick={() => setMenuOpen(prev => !prev)}
-        title={user.name || user.email}
+        title={user.name || user.email || 'User menu'}
+        aria-label="Toggle user profile menu"
+        aria-expanded={menuOpen}
       >
         {user.image ? (
-          <img src={user.image} alt={user.name} className="user-avatar__img" />
+          <img
+            src={user.image}
+            alt={user.name}
+            className="user-avatar__img"
+            onError={e => {
+              e.currentTarget.src = 'https://github.com/ghost.png';
+            }}
+          />
         ) : (
           <span className="user-avatar__initials">{initials}</span>
         )}
       </button>
 
       {menuOpen && (
-        <div className="user-avatar__menu">
-          {/* 🛠️ ENHANCED HEADER WITH STATS */}
+        <div className="user-avatar__menu" role="menu">
           <div className="user-avatar__menu-header">
             <div className="user-avatar__menu-identity">
               {user.image ? (
-                <img src={user.image} alt={user.name} className="user-avatar__menu-img" />
+                <img
+                  src={user.image}
+                  alt={user.name}
+                  className="user-avatar__menu-img"
+                  onError={e => {
+                    e.currentTarget.src = 'https://github.com/ghost.png';
+                  }}
+                />
               ) : (
                 <span className="user-avatar__menu-initials">{initials}</span>
               )}
@@ -79,8 +107,8 @@ export function UserAvatar() {
                     {user.name || 'ANONYMOUS'}
                   </span>
                   {roleBadge && (
-                    <span 
-                      className="user-avatar__role-badge" 
+                    <span
+                      className="user-avatar__role-badge"
                       style={{ '--badge-color': roleBadge.color } as React.CSSProperties}
                       title={roleBadge.label}
                     >
@@ -93,8 +121,7 @@ export function UserAvatar() {
                 )}
               </div>
             </div>
-            
-            {/* 🛠️ PROFILE STATS BLOCK */}
+
             {user.stats && (
               <div className="user-avatar__stats">
                 <div className="user-avatar__stat">
@@ -112,38 +139,52 @@ export function UserAvatar() {
 
           <div className="user-avatar__menu-divider" />
 
-          {/* 🛠️ QUICK NAVIGATION */}
           <div className="user-avatar__menu-nav">
-            <a href={`/u/${user.username || user.id}`} className="user-avatar__menu-item" onClick={() => setMenuOpen(false)}>
+            <a
+              href={`/users/${user.username || user.id}`}
+              className="user-avatar__menu-item"
+              onClick={() => setMenuOpen(false)}
+              role="menuitem"
+            >
               <span className="item-icon">👤</span> My Profile
             </a>
-            <a href="/bookmarks" className="user-avatar__menu-item" onClick={() => setMenuOpen(false)}>
+            <a
+              href="/bookmarks"
+              className="user-avatar__menu-item"
+              onClick={() => setMenuOpen(false)}
+              role="menuitem"
+            >
               <span className="item-icon">♥</span> Bookmarks
             </a>
-            <a href="/settings" className="user-avatar__menu-item" onClick={() => setMenuOpen(false)}>
+            <a
+              href="/settings"
+              className="user-avatar__menu-item"
+              onClick={() => setMenuOpen(false)}
+              role="menuitem"
+            >
               <span className="item-icon">⚙</span> Settings
             </a>
 
-            {/* 🛠️ THEME TOGGLE (Sekarang menyatu di dalam menu-nav dengan class yang sama) */}
-            <button 
-              className="user-avatar__menu-item" 
+            <button
+              className="user-avatar__menu-item"
               onClick={handleThemeToggle}
               aria-label={`Switch to ${localTheme === 'dark' ? 'light' : 'dark'} theme`}
+              role="menuitem"
             >
-              <span className="item-icon">{localTheme === 'dark' ? '🌙 ' : '☀️ '}</span> 
+              <span className="item-icon">{localTheme === 'dark' ? '🌙 ' : '☀️ '}</span>
               Theme: {localTheme === 'dark' ? 'Dark' : 'Light'}
             </button>
           </div>
 
           <div className="user-avatar__menu-divider" />
 
-          {/* SIGN OUT */}
           <button
             className="user-avatar__menu-item user-avatar__menu-item--danger"
             onClick={() => {
               setMenuOpen(false);
               signOut();
             }}
+            role="menuitem"
           >
             <span className="item-icon">↗</span> SIGN OUT
           </button>

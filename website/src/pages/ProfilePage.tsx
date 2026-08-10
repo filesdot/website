@@ -1,164 +1,314 @@
 // src/pages/ProfilePage.tsx
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import { Layout } from '../components/Layout';
+import { DotfileCard } from '../components/DotfileCard';
+import { fetchDotfiles, deleteDotfile } from '../lib/api';
+import { socialService } from '../services/socialService';
+import { githubService } from '../services/githubService';
 import { useAuthState } from '../hooks/useAuthState';
-import { EditProfileModal } from '../components/EditProfileModal';
-import { profileService, type UserProfile } from '../services/profileService';
-import { commentsService } from '../services/commentsService'; // 🛠️ Fixed import path
+import { usePageTitle } from '../hooks/usePageTitle';
+import type { Dotfile } from '../types/dotfile';
+import type { SocialPost, CachedGitHubUser } from '../types/social';
 
 export function ProfilePage() {
   const { username } = useParams<{ username: string }>();
-  const { user, token } = useAuthState(); // 🛠️ Get user and token
-  
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [comments, setComments] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dotfiles' | 'comments' | 'about'>('dotfiles');
+  const { user, token } = useAuthState();
 
-  const isOwnProfile = user?.id === profile?.user_id || user?.name === username;
+  const [ghUser, setGhUser] = useState<CachedGitHubUser | null>(null);
+  const [dotfiles, setDotfiles] = useState<Dotfile[]>([]);
+  const [posts, setPosts] = useState<SocialPost[]>([]);
+  const [activeTab, setActiveTab] = useState<'dotfiles' | 'posts' | 'bookmarks'>('dotfiles');
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const cleanUsername = username || user?.username || user?.name || 'flessan';
+  usePageTitle(
+    `${ghUser?.name || cleanUsername} (@${cleanUsername}) | Dotlib`,
+    ghUser?.bio || 'Linux developer & dotfiles creator.'
+  );
+  const isOwnProfile =
+    (user?.username && user.username.toLowerCase() === cleanUsername.toLowerCase()) ||
+    (user?.name && user.name.toLowerCase() === cleanUsername.toLowerCase());
 
   useEffect(() => {
-    async function fetchData() {
-      if (!token) return;
+    async function loadProfile() {
       setIsLoading(true);
       try {
-        const targetIdentifier = username || user?.id;
-        if (!targetIdentifier) return;
+        const [profile, allDf, allPosts] = await Promise.all([
+          githubService.getGitHubUser(cleanUsername),
+          fetchDotfiles(token),
+          socialService.getPosts(token, 'discover', user?.id),
+        ]);
 
-        // 1. Fetch Profile
-        const profileData = await profileService.getProfile(targetIdentifier, token);
-        
-        if (profileData) {
-          const enrichedProfile = {
-            ...profileData,
-            stats: profileData.stats || { dotfiles: 0, upvotes: 0, comments: 0 },
-            joinedDate: profileData.joinedDate || profileData.created_at,
-          };
-          setProfile(enrichedProfile);
+        setGhUser(profile);
 
-          // 2. Fetch Comments
-          const commentsData = await commentsService.getCommentsByUser(profileData.user_id, token);
-          setComments(commentsData);
-        } else {
-          setProfile(null);
+        // Filter dotfiles by this user
+        const userDf = allDf.filter(
+          df =>
+            (df.author_username &&
+              df.author_username.toLowerCase() === cleanUsername.toLowerCase()) ||
+            (df.author_name &&
+              df.author_name.toLowerCase() === cleanUsername.toLowerCase()) ||
+            (isOwnProfile && df.user_id === user?.id)
+        );
+        setDotfiles(userDf);
+
+        // Filter posts by this user
+        const userPosts = allPosts.filter(
+          p =>
+            (p.author_username &&
+              p.author_username.toLowerCase() === cleanUsername.toLowerCase()) ||
+            (p.author_name &&
+              p.author_name.toLowerCase() === cleanUsername.toLowerCase()) ||
+            (isOwnProfile && p.user_id === user?.id)
+        );
+        setPosts(userPosts);
+
+        if (user && profile) {
+          const followed = socialService.getFollowedUserIds(user.id);
+          setIsFollowing(
+            followed.includes(profile.user_id) || followed.includes(cleanUsername)
+          );
         }
-      } catch (error) {
-        console.error("Failed to fetch profile", error);
+      } catch (err) {
+        console.error('Profile load error:', err);
       } finally {
         setIsLoading(false);
       }
     }
-    fetchData();
-  }, [username, user, token]);
+    loadProfile();
+  }, [cleanUsername, token, user, isOwnProfile]);
 
-  const handleProfileUpdated = async (updatedData: Partial<UserProfile>) => {
-    if (!user || !token || !profile) return;
+  const handleToggleFollow = async () => {
+    if (!user || !ghUser) {
+      alert('Please sign in to follow creators.');
+      return;
+    }
+    const followingNow = await socialService.toggleFollow(
+      user.id,
+      ghUser.user_id || cleanUsername
+    );
+    setIsFollowing(followingNow);
+  };
+
+  const handleDeleteDotfile = async (id: string) => {
+    if (!window.confirm('Delete this dotfile?')) return;
     try {
-      const freshProfile = await profileService.upsertProfile(user.id, updatedData, token);
-      setProfile({
-        ...profile,
-        ...freshProfile,
-        stats: profile.stats, 
-        joinedDate: profile.joinedDate,
-      });
-      setIsEditModalOpen(false);
-      
-      if (updatedData.username && !username) {
-        window.history.replaceState({}, '', `/u/${updatedData.username}`);
-      }
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'Failed to update profile');
+      await deleteDotfile(token, id);
+      setDotfiles(prev => prev.filter(d => d.id !== id));
+    } catch (err) {
+      console.error(err);
     }
   };
 
-  if (isLoading) return <div className="page-container">Loading profile...</div>;
-
-  // 🛠️ BLANK PROFILE STATE
-  if (!profile || (!profile.username && !profile.bio && isOwnProfile)) {
+  if (isLoading) {
     return (
-      <div className="profile-page">
-        <div className="blank-profile-card window-container">
-          <div className="window-titlebar">
-            <div className="window-dots"><span className="dot dot--red" /><span className="dot dot--yellow" /><span className="dot dot--green" /></div>
-            <span className="window-title">welcome.sh</span>
-          </div>
-          <div className="window-body blank-profile-body">
-            <span className="blank-icon">👤</span>
-            <h2>Welcome to your Profile!</h2>
-            <p>Your profile is currently blank. Set up your custom URL, bio, and social links.</p>
-            <button className="btn btn--primary btn--large" onClick={() => setIsEditModalOpen(true)}>
-              ✏️ COMPLETE PROFILE
-            </button>
-          </div>
+      <Layout>
+        <div style={{ padding: '4rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
+          Loading GitHub developer profile...
         </div>
-        
-        {isEditModalOpen && profile && (
-          <EditProfileModal profile={profile} onClose={() => setIsEditModalOpen(false)} onSave={handleProfileUpdated} />
-        )}
-      </div>
+      </Layout>
     );
   }
 
-  // 🛠️ NORMAL PROFILE VIEW
+  const name = ghUser?.name || cleanUsername;
+  const avatar = ghUser?.avatar_url || `https://github.com/${cleanUsername}.png`;
+  const bio = ghUser?.bio || 'Linux developer & dotfiles creator.';
+  const profileUrl = ghUser?.profile_url || `https://github.com/${cleanUsername}`;
+  const publicRepos = ghUser?.public_repos || 0;
+  const followers = (ghUser?.followers || 0) + (isFollowing ? 1 : 0);
+  const following = ghUser?.following || 0;
+
   return (
-    <div className="profile-page">
-      <div className="profile-banner" style={{ background: profile.banner_url || 'var(--bg-secondary)' }}>
-        <div className="profile-avatar-wrapper">
-          <img src={profile.avatar_url || 'https://via.placeholder.com/150'} alt={profile.name} className="profile-avatar" />
-        </div>
-      </div>
-
-      <div className="profile-header-info">
-        <div className="profile-header-top">
-          <div>
-            <h1 className="profile-name">{profile.name || 'Anonymous'}</h1>
-            <span className="profile-username">@{profile.username || 'user'}</span>
-          </div>
-          <div className="profile-header-actions">
-            <button className="btn btn--secondary" onClick={() => navigator.clipboard.writeText(window.location.href)}>⚲ SHARE</button>
-            {isOwnProfile && <button className="btn btn--primary" onClick={() => setIsEditModalOpen(true)}>⚙ EDIT PROFILE</button>}
-          </div>
-        </div>
-        
-        <p className="profile-bio">{profile.bio || 'No bio yet.'}</p>
-
-        <div className="profile-socials">
-          {profile.socials?.github && <a href={`https://github.com/${profile.socials.github}`} target="_blank" className="social-link">🐙 GitHub</a>}
-          {profile.socials?.twitter && <a href={`https://twitter.com/${profile.socials.twitter}`} target="_blank" className="social-link">🐦 Twitter</a>}
-          {profile.socials?.website && <a href={profile.socials.website} target="_blank" className="social-link">🔗 Website</a>}
-        </div>
-
-        <div className="profile-stats-grid">
-          <div className="profile-stat"><span className="stat-val">{profile.stats?.dotfiles || 0}</span><span className="stat-lbl">DOTFILES</span></div>
-          <div className="profile-stat"><span className="stat-val">{profile.stats?.upvotes || 0}</span><span className="stat-lbl">UPVOTES</span></div>
-          <div className="profile-stat"><span className="stat-val">{profile.stats?.comments || 0}</span><span className="stat-lbl">COMMENTS</span></div>
-        </div>
-      </div>
-
-      <div className="profile-tabs">
-        <button className={`profile-tab ${activeTab === 'dotfiles' ? 'active' : ''}`} onClick={() => setActiveTab('dotfiles')}>DOTFILES</button>
-        <button className={`profile-tab ${activeTab === 'comments' ? 'active' : ''}`} onClick={() => setActiveTab('comments')}>COMMENTS</button>
-        <button className={`profile-tab ${activeTab === 'about' ? 'active' : ''}`} onClick={() => setActiveTab('about')}>ABOUT</button>
-      </div>
-
-      <div className="profile-content">
-        {activeTab === 'dotfiles' && <p className="empty-state">Loading dotfiles...</p>}
-        {activeTab === 'comments' && (
-          <div className="comments-list">
-            {comments.length > 0 ? comments.map((c: any) => (
-              <div key={c.id} className="comment-item">
-                <p className="comment-item__text">{c.content}</p>
+    <Layout>
+      <div style={{ padding: '1.5rem 0' }}>
+        {/* GitHub Developer Profile Header */}
+        <div className="dotlib-profile-header">
+          <div className="dotlib-profile-user">
+            <img src={avatar} alt={name} className="dotlib-profile-avatar" />
+            <div className="dotlib-profile-info">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <h1 className="dotlib-profile-name">{name}</h1>
+                <span className="dotlib-brand__badge" style={{ fontSize: '0.7rem' }}>
+                  GITHUB VERIFIED
+                </span>
               </div>
-            )) : <p className="empty-state">No comments yet.</p>}
+              <span className="dotlib-profile-handle">@{ghUser?.github_username || cleanUsername}</span>
+              <p className="dotlib-profile-bio">{bio}</p>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.5rem', fontSize: '0.85rem' }}>
+                <a
+                  href={profileUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--accent-blue)', fontWeight: 600 }}
+                >
+                  ↗ GitHub Profile
+                </a>
+                <span style={{ color: 'var(--fg-muted)' }}>•</span>
+                <span style={{ color: 'var(--fg-secondary)' }}>{publicRepos} public repos</span>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '1rem' }}>
+            <div className="dotlib-profile-stats">
+              <div className="dotlib-profile-stat">
+                <span className="dotlib-profile-stat-val">{dotfiles.length}</span>
+                <span className="dotlib-profile-stat-lbl">Dotfiles</span>
+              </div>
+              <div className="dotlib-profile-stat">
+                <span className="dotlib-profile-stat-val">{posts.length}</span>
+                <span className="dotlib-profile-stat-lbl">Threads</span>
+              </div>
+              <div className="dotlib-profile-stat">
+                <span className="dotlib-profile-stat-val">{followers}</span>
+                <span className="dotlib-profile-stat-lbl">Followers</span>
+              </div>
+              <div className="dotlib-profile-stat">
+                <span className="dotlib-profile-stat-val">{following}</span>
+                <span className="dotlib-profile-stat-lbl">Following</span>
+              </div>
+            </div>
+
+            {!isOwnProfile && (
+              <button
+                onClick={handleToggleFollow}
+                className={`dotlib-btn ${
+                  isFollowing ? 'dotlib-btn--secondary' : 'dotlib-btn--primary'
+                }`}
+              >
+                {isFollowing ? '✓ Following' : '+ Follow Creator'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Profile Tabs */}
+        <div className="dotlib-feed-tabs">
+          <button
+            onClick={() => setActiveTab('dotfiles')}
+            className={`dotlib-feed-tab ${
+              activeTab === 'dotfiles' ? 'dotlib-feed-tab--active' : ''
+            }`}
+          >
+            Dotfiles ({dotfiles.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('posts')}
+            className={`dotlib-feed-tab ${
+              activeTab === 'posts' ? 'dotlib-feed-tab--active' : ''
+            }`}
+          >
+            Posts ({posts.length})
+          </button>
+          {isOwnProfile && (
+            <button
+              onClick={() => setActiveTab('bookmarks')}
+              className={`dotlib-feed-tab ${
+                activeTab === 'bookmarks' ? 'dotlib-feed-tab--active' : ''
+              }`}
+            >
+              My Bookmarks
+            </button>
+          )}
+        </div>
+
+        {/* Tab Content */}
+        {activeTab === 'dotfiles' ? (
+          dotfiles.length > 0 ? (
+            <div className="dotlib-grid">
+              {dotfiles.map(df => (
+                <DotfileCard
+                  key={df.id}
+                  dotfile={df}
+                  isOwner={isOwnProfile}
+                  onDelete={handleDeleteDotfile}
+                />
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{
+                padding: '3rem',
+                textAlign: 'center',
+                color: 'var(--fg-muted)',
+                background: 'var(--bg-surface)',
+                borderRadius: 'var(--radius-md)',
+              }}
+            >
+              No dotfiles published by this developer yet.
+            </div>
+          )
+        ) : activeTab === 'posts' ? (
+          posts.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '780px' }}>
+              {posts.map(post => (
+                <div key={post.id} className="dotlib-post-card">
+                  <div className="dotlib-post-header">
+                    <div className="dotlib-post-author">
+                      <img
+                        src={post.author_image || avatar}
+                        alt={post.author_name}
+                        className="dotlib-post-avatar"
+                      />
+                      <div className="dotlib-post-meta">
+                        <span className="dotlib-post-name">{post.author_name}</span>
+                        <span className="dotlib-post-username">
+                          @{post.author_username}
+                        </span>
+                      </div>
+                    </div>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--fg-muted)' }}>
+                      {new Date(post.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <p className="dotlib-post-content">{post.content}</p>
+                  <div className="dotlib-post-footer">
+                    <span style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
+                      ♥ {post.likes_count} likes • 💬 {post.comments_count} comments
+                    </span>
+                    <Link
+                      to={`/posts/${post.id}`}
+                      style={{ color: 'var(--accent-blue)', fontWeight: 600, fontSize: '0.85rem' }}
+                    >
+                      View thread →
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{
+                padding: '3rem',
+                textAlign: 'center',
+                color: 'var(--fg-muted)',
+                background: 'var(--bg-surface)',
+                borderRadius: 'var(--radius-md)',
+              }}
+            >
+              No threads created by this developer yet.
+            </div>
+          )
+        ) : (
+          <div
+            style={{
+              padding: '3rem',
+              textAlign: 'center',
+              color: 'var(--fg-muted)',
+              background: 'var(--bg-surface)',
+              borderRadius: 'var(--radius-md)',
+            }}
+          >
+            <p style={{ marginBottom: '1rem' }}>Your saved dotfiles and bookmarked threads.</p>
+            <Link to="/bookmarks" className="dotlib-btn dotlib-btn--primary">
+              Open Bookmarks Page →
+            </Link>
           </div>
         )}
-        {activeTab === 'about' && <p className="empty-state">Member since {new Date(profile.joinedDate || profile.created_at).toLocaleDateString()}</p>}
       </div>
-
-      {isEditModalOpen && (
-        <EditProfileModal profile={profile} onClose={() => setIsEditModalOpen(false)} onSave={handleProfileUpdated} />
-      )}
-    </div>
+    </Layout>
   );
 }

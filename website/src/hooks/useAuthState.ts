@@ -2,13 +2,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { authClient } from '../lib/auth';
 
-// -------------------------------------------------------
-// Types berdasarkan struktur yang terungkap dari error
-// -------------------------------------------------------
 interface AuthUser {
   id: string;
   name: string;
-  username?: string
+  username?: string;
   email?: string;
   image?: string;
   emailVerified: boolean;
@@ -16,10 +13,7 @@ interface AuthUser {
   stats?: {
     dotfiles: number;
     votes: number;
-   // comments: number;
-   // favorites: number;
-   // reposts: number;
-  }
+  };
 }
 
 interface AuthState {
@@ -30,10 +24,23 @@ interface AuthState {
   error: string | null;
 }
 
-// -------------------------------------------------------
-// Helper: Ekstrak data dari Result type SDK (Data | Error)
-// SDK mengembalikan pola Data<{ user, session }> | Error$1
-// -------------------------------------------------------
+interface RawUserRecord {
+  id?: string;
+  name?: string;
+  email?: string;
+  image?: string;
+  emailVerified?: boolean;
+  role?: 'admin' | 'mod' | 'verified' | 'user';
+  stats?: { dotfiles: number; votes: number };
+}
+
+interface RawSessionRecord {
+  token?: string;
+  accessToken?: string;
+  access_token?: string;
+  sessionToken?: string;
+}
+
 function extractSession(result: unknown): {
   user: AuthUser | null;
   token: string | null;
@@ -42,53 +49,53 @@ function extractSession(result: unknown): {
 
   const r = result as Record<string, unknown>;
 
-  // Pola 1: { data: { user, session } } — Data variant
+  // Pattern 1: { data: { user, session } }
   if (r.data && typeof r.data === 'object' && r.data !== null) {
     const d = r.data as Record<string, unknown>;
     if (d.user) {
-      const session = (d.session as Record<string, unknown>) ?? {};
-      const u = d.user as any; // 🛠️ Cast once for cleaner access
-      
+      const session = (d.session as RawSessionRecord) ?? {};
+      const u = d.user as RawUserRecord;
+
       return {
         user: {
-          id: u.id,
-          name: u.name,
+          id: u.id || '',
+          name: u.name || 'Anonymous',
           email: u.email,
           image: u.image,
-          emailVerified: u.emailVerified,
-          role: u.role ?? 'user', // 🛠️ Extract role (fallback to 'user')
-          stats: u.stats ?? { dotfiles: 0, votes: 0 }, // 🛠️ Extract stats
+          emailVerified: Boolean(u.emailVerified),
+          role: u.role ?? 'user',
+          stats: u.stats ?? { dotfiles: 0, votes: 0 },
         },
         token:
-          (session as any).token ??
-          (session as any).accessToken ??
-          (session as any).access_token ??
-          (session as any).sessionToken ??
+          session.token ??
+          session.accessToken ??
+          session.access_token ??
+          session.sessionToken ??
           null,
       };
     }
   }
 
-  // Pola 2: { user, session } langsung tanpa wrapper
+  // Pattern 2: { user, session } directly
   if (r.user) {
-    const session = (r.session as Record<string, unknown>) ?? {};
-    const u = r.user as any; // 🛠️ Cast once for cleaner access
-    
+    const session = (r.session as RawSessionRecord) ?? {};
+    const u = r.user as RawUserRecord;
+
     return {
       user: {
-        id: u.id,
-        name: u.name,
+        id: u.id || '',
+        name: u.name || 'Anonymous',
         email: u.email,
         image: u.image,
-        emailVerified: u.emailVerified,
-        role: u.role ?? 'user', // 🛠️ Extract role (fallback to 'user')
-        stats: u.stats ?? { dotfiles: 0, votes: 0 }, // 🛠️ Extract stats
+        emailVerified: Boolean(u.emailVerified),
+        role: u.role ?? 'user',
+        stats: u.stats ?? { dotfiles: 0, votes: 0 },
       },
       token:
-        (session as any).token ??
-        (session as any).accessToken ??
-        (session as any).access_token ??
-        (session as any).sessionToken ??
+        session.token ??
+        session.accessToken ??
+        session.access_token ??
+        session.sessionToken ??
         null,
     };
   }
@@ -96,9 +103,6 @@ function extractSession(result: unknown): {
   return null;
 }
 
-// -------------------------------------------------------
-// Hook utama
-// -------------------------------------------------------
 export function useAuthState() {
   const [state, setState] = useState<AuthState>({
     user: null,
@@ -109,7 +113,6 @@ export function useAuthState() {
   });
 
   const refresh = useCallback(async () => {
-    setState(prev => ({ ...prev, isLoading: true, error: null }));
     try {
       const result = await authClient.getSession();
       const extracted = extractSession(result);
@@ -143,7 +146,10 @@ export function useAuthState() {
   }, []);
 
   useEffect(() => {
-    refresh();
+    const timer = setTimeout(() => {
+      refresh();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [refresh]);
 
   const signOut = useCallback(async () => {
