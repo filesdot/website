@@ -7,6 +7,13 @@ import { AddDotfileModal } from '../components/AddDotfileModal';
 import { fetchDotfiles, createDotfile, deleteDotfile } from '../lib/api';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import { EcosystemLogo } from '../lib/ecosystem';
+import {
+  faPlus,
+  faFolderOpen,
+  faRotateRight,
+} from '../lib/faIcons';
 import type { Dotfile, CreateDotfileInput } from '../types/dotfile';
 
 const ECOSYSTEM_TABS = [
@@ -144,7 +151,7 @@ export function DotfilesPage() {
                 onClick={() => setIsModalOpen(true)}
                 className="dotlib-btn dotlib-btn--primary"
               >
-                <span>+</span> Publish Dotfile
+                <Icon icon={faPlus} /> Publish Dotfile
               </button>
             ) : (
               <Link
@@ -152,7 +159,7 @@ export function DotfilesPage() {
                 className="dotlib-btn dotlib-btn--primary"
                 style={{ opacity: 0.9 }}
               >
-                <span>+</span> Publish Dotfile
+                <Icon icon={faPlus} /> Publish Dotfile
               </Link>
             )}
           </div>
@@ -192,12 +199,13 @@ export function DotfilesPage() {
                 style={{
                   padding: '0.4rem 0.85rem',
                   background:
-                    selectedEcosystem === item ? 'var(--accent-blue)' : 'var(--bg-surface-2)',
+                    selectedEcosystem === item ? 'var(--accent)' : 'var(--bg-surface-2)',
                   color: selectedEcosystem === item ? '#fff' : 'var(--fg-secondary)',
                   borderColor:
-                    selectedEcosystem === item ? 'var(--accent-blue)' : 'var(--border-subtle)',
+                    selectedEcosystem === item ? 'var(--accent)' : 'var(--border-subtle)',
                 }}
               >
+                <EcosystemLogo name={item} />
                 {item}
               </button>
             ))}
@@ -221,17 +229,12 @@ export function DotfilesPage() {
             ))}
           </div>
         ) : (
-          <div
-            style={{
-              padding: '4rem',
-              textAlign: 'center',
-              background: 'var(--bg-surface)',
-              borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.5rem' }}>No dotfiles found</h3>
-            <p style={{ color: 'var(--fg-secondary)', marginBottom: '1.25rem' }}>
+          <div className="dotlib-empty">
+            <div className="dotlib-empty__icon">
+              <Icon icon={faFolderOpen} />
+            </div>
+            <h3 className="dotlib-empty__title">No dotfiles found</h3>
+            <p className="dotlib-empty__desc">
               No setups match your filter ({selectedEcosystem}) or search query ({searchQuery}).
             </p>
             <button
@@ -241,7 +244,7 @@ export function DotfilesPage() {
               }}
               className="dotlib-btn dotlib-btn--secondary"
             >
-              Reset filters
+              <Icon icon={faRotateRight} /> Reset filters
             </button>
           </div>
         )}

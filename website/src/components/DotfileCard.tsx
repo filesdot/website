@@ -5,6 +5,20 @@ import type { Dotfile } from '../types/dotfile';
 import { bookmarkService } from '../services/bookmarkService';
 import { useAuthState } from '../hooks/useAuthState';
 import { sanitizeImageUrl, sanitizeExternalUrl } from '../lib/urlValidator';
+import { Icon } from './Icon';
+import {
+  faTerminal,
+  faCaretUp,
+  faBookmark,
+  faShareNodes,
+  faArrowUpRightFromSquare,
+  faComment,
+  faLink,
+  faReddit,
+  faXTwitter,
+  faSpinner,
+  faTrash,
+} from '../lib/faIcons';
 
 interface DotfileCardProps {
   dotfile: Dotfile;
@@ -175,10 +189,10 @@ export function DotfileCard({
             <button
               className="df-card__delete-btn"
               onClick={() => onDelete(dotfile.id)}
-              title="DELETE ENTRY"
+              title="Delete dotfile"
               aria-label="Delete dotfile"
             >
-              ×
+              <Icon icon={faTrash} size="xs" />
             </button>
           )}
         </div>
@@ -231,8 +245,8 @@ export function DotfileCard({
               height: '100%',
             }}
           >
-            <span className="df-card__screenshot-icon" style={{ fontSize: '2rem' }}>
-              ⌨
+            <span className="df-card__screenshot-icon">
+              <Icon icon={faTerminal} size="2x" />
             </span>
             <span className="df-card__screenshot-label" style={{ fontSize: '0.75rem' }}>
               {wmName.toUpperCase()} SETUP
@@ -337,7 +351,8 @@ export function DotfileCard({
             title="Upvote configuration"
             aria-label="Upvote configuration"
           >
-            ▲ {voteCount}
+            <Icon icon={faCaretUp} />
+            {voteCount}
           </button>
 
           <button
@@ -349,7 +364,11 @@ export function DotfileCard({
             title={isBookmarked ? 'Remove from bookmarks' : 'Save to bookmarks'}
             aria-label="Bookmark dotfile"
           >
-            {isBookmarkLoading ? '...' : isBookmarked ? '♥' : '♡'}
+            {isBookmarkLoading ? (
+              <Icon icon={faSpinner} className="spin" />
+            ) : (
+              <Icon icon={faBookmark} />
+            )}
           </button>
 
           <div className="df-card__share-wrapper" ref={shareRef}>
@@ -358,13 +377,19 @@ export function DotfileCard({
               onClick={() => setIsShareOpen(!isShareOpen)}
               aria-label="Share dotfile"
             >
-              ⚲ SHARE
+              <Icon icon={faShareNodes} /> Share
             </button>
             {isShareOpen && (
               <div className="df-card__share-dropdown">
-                <button onClick={() => handleShare('reddit')}>🔴 Reddit</button>
-                <button onClick={() => handleShare('twitter')}>🐦 Twitter</button>
-                <button onClick={() => handleShare('copy')}>🔗 Copy Link</button>
+                <button onClick={() => handleShare('reddit')}>
+                  <Icon icon={faReddit} /> Reddit
+                </button>
+                <button onClick={() => handleShare('twitter')}>
+                  <Icon icon={faXTwitter} /> X / Twitter
+                </button>
+                <button onClick={() => handleShare('copy')}>
+                  <Icon icon={faLink} /> Copy Link
+                </button>
               </div>
             )}
           </div>
@@ -378,18 +403,17 @@ export function DotfileCard({
               rel="noopener noreferrer"
               className="df-card__github-link"
             >
-              ↗ REPO
+              <Icon icon={faArrowUpRightFromSquare} size="xs" /> Repo
             </a>
           ) : (
-            <span className="df-card__no-repo">NO REPO</span>
+            <span className="df-card__no-repo">No repo</span>
           )}
 
           <Link
             to={`/dotfiles/${dotfile.id}`}
             className="df-card__comments"
-            style={{ color: 'inherit' }}
           >
-            💬 {dotfile.comments_count || 0}
+            <Icon icon={faComment} size="xs" /> {dotfile.comments_count || 0}
           </Link>
 
           <time className="df-card__date">

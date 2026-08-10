@@ -2,6 +2,14 @@
 import { useAuthState } from '../hooks/useAuthState';
 import { useState, useEffect, type FormEvent } from 'react';
 import { profileService, type UserProfile } from '../services/profileService';
+import { Icon } from './Icon';
+import {
+  faGithub,
+  faXTwitter,
+  faDiscord,
+  faLink,
+  faXmark,
+} from '../lib/faIcons';
 
 interface EditProfileModalProps {
   profile: UserProfile;
@@ -73,8 +81,8 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
             <span className="dot dot--green" />
           </div>
           <span className="modal-container__titlebar-text">Edit Profile</span>
-          <button className="modal-container__close" onClick={onClose}>
-            ×
+          <button className="modal-container__close" onClick={onClose} aria-label="Close">
+            <Icon icon={faXmark} />
           </button>
         </div>
 
@@ -119,7 +127,9 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
 
           <div className="modal-form__row">
             <div className="modal-form__field modal-form__field--grow">
-              <label className="modal-form__label">🐙 GITHUB</label>
+              <label className="modal-form__label">
+                <Icon icon={faGithub} size="xs" /> GITHUB
+              </label>
               <input
                 type="text"
                 className="modal-form__input"
@@ -129,7 +139,9 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
               />
             </div>
             <div className="modal-form__field modal-form__field--grow">
-              <label className="modal-form__label">🐦 TWITTER</label>
+              <label className="modal-form__label">
+                <Icon icon={faXTwitter} size="xs" /> X / TWITTER
+              </label>
               <input
                 type="text"
                 className="modal-form__input"
@@ -142,7 +154,9 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
 
           <div className="modal-form__row">
             <div className="modal-form__field modal-form__field--grow">
-              <label className="modal-form__label">💬 DISCORD</label>
+              <label className="modal-form__label">
+                <Icon icon={faDiscord} size="xs" /> DISCORD
+              </label>
               <input
                 type="text"
                 className="modal-form__input"
@@ -152,7 +166,9 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
               />
             </div>
             <div className="modal-form__field modal-form__field--grow">
-              <label className="modal-form__label">🔗 WEBSITE</label>
+              <label className="modal-form__label">
+                <Icon icon={faLink} size="xs" /> WEBSITE
+              </label>
               <input
                 type="url"
                 className="modal-form__input"

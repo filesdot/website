@@ -5,6 +5,15 @@ import { Layout } from '../components/Layout';
 import { socialService, calculateTrendingScore } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import {
+  faFire,
+  faHeart,
+  faComment,
+  faPenToSquare,
+  faArrowRight,
+  faCircleInfo,
+} from '../lib/faIcons';
 import type { SocialPost } from '../types/social';
 
 export function PostsPage() {
@@ -71,7 +80,7 @@ export function PostsPage() {
           </div>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <Link to="/feed" className="dotlib-btn dotlib-btn--primary">
-              + New Thread
+              <Icon icon={faPenToSquare} /> New Thread
             </Link>
             {!isAuthenticated && (
               <Link to="/auth" className="dotlib-btn dotlib-btn--github">
@@ -96,7 +105,7 @@ export function PostsPage() {
               view === 'trending' ? 'dotlib-feed-tab--active' : ''
             }`}
           >
-            Trending Threads 🔥
+            <Icon icon={faFire} size="xs" /> Trending Threads
           </button>
         </div>
 
@@ -173,12 +182,10 @@ export function PostsPage() {
                           post.is_liked ? 'df-card__action-btn--liked' : ''
                         }`}
                       >
-                        <span>{post.is_liked ? '♥' : '♡'}</span>
-                        <span>{post.likes_count}</span>
+                        <Icon icon={faHeart} /> <span>{post.likes_count}</span>
                       </button>
                       <Link to={`/posts/${post.id}`} className="df-card__action-btn">
-                        <span>💬</span>
-                        <span>{post.comments_count}</span>
+                        <Icon icon={faComment} /> <span>{post.comments_count}</span>
                       </Link>
                     </div>
 
@@ -186,11 +193,11 @@ export function PostsPage() {
                       to={`/posts/${post.id}`}
                       style={{
                         fontSize: '0.85rem',
-                        color: 'var(--accent-blue)',
+                        color: 'var(--accent)',
                         fontWeight: 600,
                       }}
                     >
-                      View thread →
+                      View thread <Icon icon={faArrowRight} size="xs" />
                     </Link>
                   </div>
                 </div>
@@ -198,8 +205,17 @@ export function PostsPage() {
             })}
           </div>
         ) : (
-          <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-            No community threads found.
+          <div className="dotlib-empty">
+            <div className="dotlib-empty__icon">
+              <Icon icon={faCircleInfo} />
+            </div>
+            <h3 className="dotlib-empty__title">No community threads</h3>
+            <p className="dotlib-empty__desc">
+              Be the first to share a ricing update or start a discussion.
+            </p>
+            <Link to="/feed" className="dotlib-btn dotlib-btn--primary">
+              <Icon icon={faPenToSquare} /> Start a Thread
+            </Link>
           </div>
         )}
       </div>

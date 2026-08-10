@@ -5,17 +5,48 @@ import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { Layout } from '../components/Layout';
 import { DotfileCard } from '../components/DotfileCard';
+import { DotlibLogo } from '../components/DotlibLogo';
+import { Icon } from '../components/Icon';
+import { EcosystemLogo } from '../lib/ecosystem';
 import { fetchDotfiles, deleteDotfile } from '../lib/api';
 import { socialService } from '../services/socialService';
 import type { Dotfile } from '../types/dotfile';
 import type { SocialPost } from '../types/social';
+import {
+  faArrowRight,
+  faFolderOpen,
+  faUsers,
+  faGit,
+  faBolt,
+  faHeart,
+  faComment,
+  faBookmark,
+  faCircleInfo,
+} from '../lib/faIcons';
+
+const POPULAR_ECOSYSTEMS = [
+  { name: 'Hyprland', tag: 'hyprland' },
+  { name: 'Niri', tag: 'niri' },
+  { name: 'Sway', tag: 'sway' },
+  { name: 'Waybar', tag: 'waybar' },
+  { name: 'Neovim', tag: 'neovim' },
+  { name: 'Kitty', tag: 'kitty' },
+  { name: 'Alacritty', tag: 'alacritty' },
+  { name: 'Fish', tag: 'fish' },
+  { name: 'Zsh', tag: 'zsh' },
+  { name: 'Tmux', tag: 'tmux' },
+  { name: 'Rofi', tag: 'rofi' },
+  { name: 'Wofi', tag: 'wofi' },
+  { name: 'NixOS', tag: 'nixos' },
+  { name: 'Arch', tag: 'arch' },
+];
 
 export function Home() {
   usePageTitle(
     'Dotlib - Discover, Share & Discuss Linux Dotfiles',
     'Dotlib is a public community platform for discovering, sharing, and discussing Linux dotfiles and desktop configurations across Hyprland, Niri, Sway, Neovim, and Wayland.'
   );
-  const { isAuthenticated, user, token, isLoading: authLoading } = useAuthState();
+  const { user, token } = useAuthState();
   const [trendingDotfiles, setTrendingDotfiles] = useState<Dotfile[]>([]);
   const [recentPosts, setRecentPosts] = useState<SocialPost[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
@@ -28,9 +59,7 @@ export function Home() {
           fetchDotfiles(token),
           socialService.getPosts(token, 'discover', user?.id),
         ]);
-        // Top 3 dotfiles by votes/likes
         setTrendingDotfiles(allDotfiles.slice(0, 3));
-        // Top 3 recent posts
         setRecentPosts(posts.slice(0, 3));
       } catch (err) {
         console.error('Failed loading home data:', err);
@@ -51,67 +80,59 @@ export function Home() {
     }
   };
 
-  const POPULAR_ECOSYSTEMS = [
-    { name: 'Hyprland', tag: 'hyprland', icon: '🪟' },
-    { name: 'Niri', tag: 'niri', icon: '🌀' },
-    { name: 'Sway', tag: 'sway', icon: '🖼️' },
-    { name: 'Waybar', tag: 'waybar', icon: '📊' },
-    { name: 'Neovim', tag: 'neovim', icon: '📝' },
-    { name: 'Kitty', tag: 'kitty', icon: '🐱' },
-    { name: 'Alacritty', tag: 'alacritty', icon: '⚡' },
-    { name: 'Fish Shell', tag: 'fish', icon: '🐟' },
-    { name: 'Zsh', tag: 'zsh', icon: '🐚' },
-    { name: 'Tmux', tag: 'tmux', icon: '🟩' },
-    { name: 'Rofi', tag: 'rofi', icon: '🔍' },
-    { name: 'Wofi', tag: 'wofi', icon: '🚀' },
-  ];
-
   return (
     <Layout>
       {/* Community Hero Section */}
       <section className="dotlib-hero">
-        <div className="dotlib-hero__badge">
-          <span>● COMMUNITY RELEASE</span>
-          <span>Canonical Platform for Linux Ricers</span>
+        <DotlibLogo size={52} />
+
+        <div className="dotlib-hero__badge" style={{ marginTop: '1.25rem' }}>
+          <span>Linux Configurations, Shared</span>
         </div>
 
         <h1 className="dotlib-hero__title">
-          Discover, share, and discuss <br />
-          <span className="dotlib-hero__title-gradient">Linux Dotfiles & Setups</span>
+          Linux configurations, <br />
+          <span className="dotlib-hero__title-gradient">shared.</span>
         </h1>
 
         <p className="dotlib-hero__subtitle">
-          Dotlib is a public community where developers and Linux ricers showcase window managers,
-          terminal configurations, and dotfile repositories. Built for Hyprland, Niri, Sway, Neovim, and Wayland enthusiasts.
+          Discover, share, and discuss dotfiles, desktop setups, and Linux
+          workflows — from window managers to terminal and editor configs.
         </p>
 
         <div className="dotlib-hero__ctas">
           <Link to="/explore" className="dotlib-btn dotlib-btn--primary">
-            Explore Dotfiles →
+            <Icon icon={faFolderOpen} /> Explore Dotfiles
           </Link>
           <Link to="/feed" className="dotlib-btn dotlib-btn--secondary">
-            Community Threads
+            <Icon icon={faUsers} /> Join the Community
           </Link>
-          {!isAuthenticated && !authLoading && (
-            <Link to="/auth" className="dotlib-btn dotlib-btn--github">
-              Sign in with GitHub
-            </Link>
-          )}
         </div>
 
-        {/* Why Dotlib Exists & What Users Can Discover */}
         <div className="dotlib-hero__stats">
           <div className="dotlib-hero__stat-item">
-            <span className="dotlib-hero__stat-num">Open Git Repos</span>
-            <span className="dotlib-hero__stat-label">Direct links to your external dotfiles</span>
+            <span className="dotlib-hero__stat-num">
+              <Icon icon={faGit} /> Open Git Repos
+            </span>
+            <span className="dotlib-hero__stat-label">
+              Direct links to your external dotfiles
+            </span>
           </div>
           <div className="dotlib-hero__stat-item">
-            <span className="dotlib-hero__stat-num">GitHub Identity</span>
-            <span className="dotlib-hero__stat-label">No custom passwords or duplicated profiles</span>
+            <span className="dotlib-hero__stat-num">
+              <Icon icon={faUsers} /> GitHub Identity
+            </span>
+            <span className="dotlib-hero__stat-label">
+              No custom passwords or duplicated profiles
+            </span>
           </div>
           <div className="dotlib-hero__stat-item">
-            <span className="dotlib-hero__stat-num">Cache-First Speed</span>
-            <span className="dotlib-hero__stat-label">Cloudflare Edge + Neon PostgreSQL</span>
+            <span className="dotlib-hero__stat-num">
+              <Icon icon={faBolt} /> Cache-First Speed
+            </span>
+            <span className="dotlib-hero__stat-label">
+              Cloudflare Edge + Neon PostgreSQL
+            </span>
           </div>
         </div>
       </section>
@@ -120,11 +141,8 @@ export function Home() {
       <section className="dotlib-ecosystems">
         <div className="dotlib-ecosystems__header">
           <h2 className="dotlib-ecosystems__title">Popular Linux Ecosystems</h2>
-          <Link
-            to="/tags"
-            style={{ fontSize: '0.85rem', color: 'var(--accent-blue)', fontWeight: 600 }}
-          >
-            All tags →
+          <Link to="/tags" className="dotlib-tag-pill">
+            All tags <Icon icon={faArrowRight} size="xs" />
           </Link>
         </div>
         <div className="dotlib-ecosystems__grid">
@@ -132,11 +150,10 @@ export function Home() {
             <Link
               key={item.tag}
               to={`/tags/${item.tag}`}
-              className="dotlib-tag-pill"
-              style={{ padding: '0.45rem 0.85rem', fontSize: '0.85rem' }}
+              className="ecosystem-chip"
             >
-              <span>{item.icon}</span>
-              <span>{item.name}</span>
+              <EcosystemLogo name={item.name} />
+              {item.name}
             </Link>
           ))}
         </div>
@@ -144,34 +161,24 @@ export function Home() {
 
       {/* Featured / Trending Dotfiles Section */}
       <section style={{ margin: '2.5rem 0' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '1.25rem',
-          }}
-        >
+        <div className="dotlib-ecosystems__header">
           <div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--fg-primary)' }}>
+            <h2 className="dotlib-ecosystems__title">
               Featured Desktop Configurations
             </h2>
             <p style={{ fontSize: '0.875rem', color: 'var(--fg-secondary)' }}>
               Handpicked Wayland and X11 setups from the community
             </p>
           </div>
-          <Link
-            to="/dotfiles"
-            className="dotlib-btn dotlib-btn--secondary"
-            style={{ fontSize: '0.825rem' }}
-          >
-            View all dotfiles →
+          <Link to="/dotfiles" className="dotlib-btn dotlib-btn--secondary">
+            View all dotfiles <Icon icon={faArrowRight} size="xs" />
           </Link>
         </div>
 
         {isLoadingData ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-            Loading community dotfiles...
+          <div className="dotlib-loading">
+            <span className="loading-spinner" />
+            <span>Loading community dotfiles…</span>
           </div>
         ) : trendingDotfiles.length > 0 ? (
           <div className="dotlib-grid">
@@ -185,42 +192,41 @@ export function Home() {
             ))}
           </div>
         ) : (
-          <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-            No dotfiles found yet. Be the first to publish your setup!
+          <div className="dotlib-empty">
+            <div className="dotlib-empty__icon">
+              <Icon icon={faFolderOpen} />
+            </div>
+            <h3 className="dotlib-empty__title">No dotfiles yet</h3>
+            <p className="dotlib-empty__desc">
+              Be the first to publish your Linux setup for the community.
+            </p>
+            <Link to="/auth" className="dotlib-btn dotlib-btn--primary">
+              Publish Your Dotfiles
+            </Link>
           </div>
         )}
       </section>
 
       {/* Recent Community Threads / Discussions */}
       <section style={{ margin: '3rem 0' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '1.25rem',
-          }}
-        >
+        <div className="dotlib-ecosystems__header">
           <div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--fg-primary)' }}>
+            <h2 className="dotlib-ecosystems__title">
               Recent Community Threads
             </h2>
             <p style={{ fontSize: '0.875rem', color: 'var(--fg-secondary)' }}>
               Discussions, configuration tips, and lightweight social posts
             </p>
           </div>
-          <Link
-            to="/feed"
-            className="dotlib-btn dotlib-btn--secondary"
-            style={{ fontSize: '0.825rem' }}
-          >
-            Join discussions →
+          <Link to="/feed" className="dotlib-btn dotlib-btn--secondary">
+            Join discussions <Icon icon={faArrowRight} size="xs" />
           </Link>
         </div>
 
         {isLoadingData ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-            Loading threads...
+          <div className="dotlib-loading">
+            <span className="loading-spinner" />
+            <span>Loading threads…</span>
           </div>
         ) : recentPosts.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -232,6 +238,9 @@ export function Home() {
                       src={post.author_image || 'https://github.com/ghost.png'}
                       alt={post.author_name}
                       className="dotlib-post-avatar"
+                      onError={e => {
+                        e.currentTarget.src = 'https://github.com/ghost.png';
+                      }}
                     />
                     <div className="dotlib-post-meta">
                       <Link
@@ -261,28 +270,33 @@ export function Home() {
                 )}
 
                 <div className="dotlib-post-footer">
-                  <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-                    <span>♥ {post.likes_count} likes</span>
-                    <span>💬 {post.comments_count} comments</span>
-                    <span>★ {post.bookmarks_count} bookmarks</span>
+                  <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
+                    <span><Icon icon={faHeart} size="xs" /> {post.likes_count}</span>
+                    <span><Icon icon={faComment} size="xs" /> {post.comments_count}</span>
+                    <span><Icon icon={faBookmark} size="xs" /> {post.bookmarks_count}</span>
                   </div>
                   <Link
                     to={`/posts/${post.id}`}
-                    style={{
-                      fontSize: '0.825rem',
-                      color: 'var(--accent-blue)',
-                      fontWeight: 600,
-                    }}
+                    style={{ fontSize: '0.85rem', color: 'var(--accent)', fontWeight: 600 }}
                   >
-                    View thread →
+                    View thread <Icon icon={faArrowRight} size="xs" />
                   </Link>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-            No community threads yet.
+          <div className="dotlib-empty">
+            <div className="dotlib-empty__icon">
+              <Icon icon={faCircleInfo} />
+            </div>
+            <h3 className="dotlib-empty__title">No community threads yet</h3>
+            <p className="dotlib-empty__desc">
+              Start a discussion about your latest ricing setup.
+            </p>
+            <Link to="/feed" className="dotlib-btn dotlib-btn--primary">
+              Start a Thread
+            </Link>
           </div>
         )}
       </section>
@@ -302,11 +316,12 @@ export function Home() {
           Ready to share your Linux setup?
         </h2>
         <p style={{ color: 'var(--fg-secondary)', maxWidth: '580px', margin: '0 auto 1.5rem' }}>
-          Connect with your GitHub account in one click. We link directly to your existing Git dotfiles repo-no file uploads or duplicate storage required.
+          Connect with your GitHub account in one click. We link directly to your
+          existing Git dotfiles repo — no file uploads or duplicate storage required.
         </p>
-        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link to="/auth" className="dotlib-btn dotlib-btn--primary">
-            Publish Your Dotfiles
+            <Icon icon={faFolderOpen} /> Publish Your Dotfiles
           </Link>
           <Link to="/explore" className="dotlib-btn dotlib-btn--secondary">
             Explore Directory

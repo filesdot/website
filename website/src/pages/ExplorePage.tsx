@@ -7,6 +7,14 @@ import { fetchDotfiles } from '../lib/api';
 import { socialService } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import {
+  faHeart,
+  faComment,
+  faArrowRight,
+  faFolderOpen,
+  faCircleInfo,
+} from '../lib/faIcons';
 import type { Dotfile } from '../types/dotfile';
 import type { SocialPost, SocialTag } from '../types/social';
 
@@ -180,8 +188,14 @@ export function ExplorePage() {
               ))}
             </div>
           ) : (
-            <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-              No dotfiles match your filter.
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faFolderOpen} />
+              </div>
+              <h3 className="dotlib-empty__title">No dotfiles found</h3>
+              <p className="dotlib-empty__desc">
+                Try a different filter or search term.
+              </p>
             </div>
           )
         ) : activeTab === 'posts' ? (
@@ -225,22 +239,28 @@ export function ExplorePage() {
 
                   <div className="dotlib-post-footer">
                     <div style={{ display: 'flex', gap: '1rem', fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-                      <span>♥ {post.likes_count} likes</span>
-                      <span>💬 {post.comments_count} comments</span>
+                      <span><Icon icon={faHeart} size="xs" /> {post.likes_count}</span>
+                      <span><Icon icon={faComment} size="xs" /> {post.comments_count}</span>
                     </div>
                     <Link
                       to={`/posts/${post.id}`}
-                      style={{ color: 'var(--accent-blue)', fontWeight: 600, fontSize: '0.85rem' }}
+                      style={{ color: 'var(--accent)', fontWeight: 600, fontSize: '0.85rem' }}
                     >
-                      View thread →
+                      View thread <Icon icon={faArrowRight} size="xs" />
                     </Link>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--fg-muted)' }}>
-              No community posts match your filter.
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faCircleInfo} />
+              </div>
+              <h3 className="dotlib-empty__title">No posts match your filter</h3>
+              <p className="dotlib-empty__desc">
+                Try a different filter or search term.
+              </p>
             </div>
           )
         ) : (

@@ -5,6 +5,8 @@ import { Layout } from '../components/Layout';
 import { socialService } from '../services/socialService';
 import { useAuthState } from '../hooks/useAuthState';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { Icon } from '../components/Icon';
+import { faArrowLeft, faReply, faCommentDots } from '../lib/faIcons';
 import type { SocialPost, SocialComment } from '../types/social';
 
 export function PostDetailPage() {
@@ -120,11 +122,11 @@ export function PostDetailPage() {
             onClick={() => setReplyToId(comment.id)}
             style={{
               fontSize: '0.75rem',
-              color: 'var(--accent-blue)',
+              color: 'var(--accent)',
               fontWeight: 600,
             }}
           >
-            Reply
+            <Icon icon={faReply} size="xs" /> Reply
           </button>
         )}
       </div>
@@ -150,7 +152,7 @@ export function PostDetailPage() {
         <div style={{ padding: '3rem', textAlign: 'center' }}>
           <h2>Post not found</h2>
           <button onClick={() => navigate('/feed')} className="dotlib-btn dotlib-btn--secondary" style={{ marginTop: '1rem' }}>
-            ← Back to Feed
+            <Icon icon={faArrowLeft} /> Back to Feed
           </button>
         </div>
       </Layout>
@@ -171,7 +173,7 @@ export function PostDetailPage() {
             marginBottom: '1rem',
           }}
         >
-          ← Back
+          <Icon icon={faArrowLeft} /> Back
         </button>
 
         {/* Post Main Card */}
@@ -294,16 +296,14 @@ export function PostDetailPage() {
           {comments.length > 0 ? (
             comments.map(c => renderCommentTree(c))
           ) : (
-            <div
-              style={{
-                padding: '2rem',
-                textAlign: 'center',
-                color: 'var(--fg-muted)',
-                background: 'var(--bg-surface)',
-                borderRadius: 'var(--radius-md)',
-              }}
-            >
-              No comments yet. Be the first to start the discussion!
+            <div className="dotlib-empty">
+              <div className="dotlib-empty__icon">
+                <Icon icon={faCommentDots} />
+              </div>
+              <h3 className="dotlib-empty__title">No comments yet</h3>
+              <p className="dotlib-empty__desc">
+                Be the first to start the discussion.
+              </p>
             </div>
           )}
         </div>
