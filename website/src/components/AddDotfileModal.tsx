@@ -255,7 +255,7 @@ export function AddDotfileModal({ isOpen, onClose, onSubmit }: AddDotfileModalPr
                   style={{ width: '100%' }}
                 />
                 <span style={{ fontSize: '0.7rem', color: 'var(--fg-muted)' }}>
-                  Dotlib uses direct external image URLs—no storage upload needed.
+                  Dotlib uses direct external image URLs-no storage upload needed.
                 </span>
               </div>
             </div>

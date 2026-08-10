@@ -97,7 +97,7 @@ async function apiRequest<T>(
 }
 
 // -------------------------------------------------------
-// READ — Get all dotfiles (Neon API with safe fallback)
+// READ - Get all dotfiles (Neon API with safe fallback)
 // -------------------------------------------------------
 export async function fetchDotfiles(sessionToken: string | null): Promise<Dotfile[]> {
   try {
@@ -122,7 +122,7 @@ export async function fetchDotfiles(sessionToken: string | null): Promise<Dotfil
 }
 
 // -------------------------------------------------------
-// READ ONE — Get single dotfile by id or slug
+// READ ONE - Get single dotfile by id or slug
 // -------------------------------------------------------
 export async function getDotfileById(
   idOrSlug: string,
@@ -133,7 +133,7 @@ export async function getDotfileById(
 }
 
 // -------------------------------------------------------
-// CREATE — Add new dotfile (requires auth token)
+// CREATE - Add new dotfile (requires auth token)
 // -------------------------------------------------------
 export async function createDotfile(
   sessionToken: string | null,
@@ -205,7 +205,7 @@ export async function createDotfile(
 }
 
 // -------------------------------------------------------
-// DELETE — Remove dotfile (requires ownership)
+// DELETE - Remove dotfile (requires ownership)
 // -------------------------------------------------------
 export async function deleteDotfile(
   sessionToken: string | null,

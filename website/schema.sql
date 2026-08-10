@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Dotlib Canonical Schema — Neon PostgreSQL
+-- Dotlib Canonical Schema - Neon PostgreSQL
 -- Public community platform for discovering, sharing, and discussing Linux dotfiles
 -- ==============================================================================
 

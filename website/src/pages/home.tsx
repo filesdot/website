@@ -12,7 +12,7 @@ import type { SocialPost } from '../types/social';
 
 export function Home() {
   usePageTitle(
-    'Dotlib — Discover, Share & Discuss Linux Dotfiles',
+    'Dotlib - Discover, Share & Discuss Linux Dotfiles',
     'Dotlib is a public community platform for discovering, sharing, and discussing Linux dotfiles and desktop configurations across Hyprland, Niri, Sway, Neovim, and Wayland.'
   );
   const { isAuthenticated, user, token, isLoading: authLoading } = useAuthState();
@@ -302,7 +302,7 @@ export function Home() {
           Ready to share your Linux setup?
         </h2>
         <p style={{ color: 'var(--fg-secondary)', maxWidth: '580px', margin: '0 auto 1.5rem' }}>
-          Connect with your GitHub account in one click. We link directly to your existing Git dotfiles repo—no file uploads or duplicate storage required.
+          Connect with your GitHub account in one click. We link directly to your existing Git dotfiles repo-no file uploads or duplicate storage required.
         </p>
         <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
           <Link to="/auth" className="dotlib-btn dotlib-btn--primary">
